@@ -24,7 +24,6 @@
             <groupId>com.nedap.healthcare.archie</groupId>
             <artifactId>archie-all</artifactId>
             <version>4.1.0</version>
-            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>

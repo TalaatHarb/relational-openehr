@@ -311,3 +311,38 @@ They are discovered by the existing `mvn verify` H2 CI jobs on Windows/Linux,
 always use temporary H2 files, and do not consume `TEST_DB_*` server settings.
 Fixture payloads remain storage/workflow examples, not full RM conformance
 fixtures or clinical recommendations.
+
+### Transactional service scenarios
+
+`VisitServiceScenarioTest` runs the same three clinical fixture sets through
+`VisitService` and `VisitHistoryService`. Each service write assigns IDs,
+flushes the complete graph, and inserts VERSION last within one transaction.
+Corrections replace the full snapshot and require the expected head UID;
+deletions append a tombstone. An EHR-scoped object lock serializes service
+writers, with an additional locking head read to obtain current revisions.
+Stale edits raise `StaleVersionException`; cross-patient operations fail.
+
+The suite checks clinical chart readback and application restart, current-head
+replacement/deletion, unchanged other-patient charts, a late injected VERSION
+failure with all repository row counts unchanged, outer-transaction rollback,
+independent-reader visibility, and two competing corrections with exactly one
+winner. It also checks required EHR flags, invalid precision/metadata/JSON,
+stable tied-time pagination, inclusive bounds, event cutoffs, and explicit
+production OPT2 validation with the original ADL fixtures.
+
+Use `VisitHistoryService.history(ehrId, since, through, page, size)` for
+`Slice<VisitSummary>` pages (zero-based; sizes 1-100), ordered by UTC visit start
+then composition ID. `chart` accepts the same interval/page plus a `ChartQuery`
+to select one measurement archetype/node and one coded assessment/note layout.
+Its projections are restricted to that page's immutable composition IDs and
+the same EHR. The interval filters visit start, while measurements additionally
+honor the upper event-time cutoff. New page requests can observe new commits;
+there is no count query or cross-request snapshot guarantee.
+
+The builder creates a narrow workflow graph, not arbitrary archetype-driven RM.
+Optional full entry payloads require registered OPT2_JSON, are validated before
+writes, and must agree with the supported projections. Omitted payloads leave
+only relational/workflow validation; a referenced composition template is not
+a full composition validation boundary. Caller authorization/consent and
+terminology services remain the responsibility of a hosting application.
+No REST server, schema changes, or PostgreSQL/MySQL execution is introduced.

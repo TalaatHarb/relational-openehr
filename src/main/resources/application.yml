@@ -18,6 +18,9 @@ spring:
     hibernate:
       ddl-auto: none
     open-in-view: false
+openehr:
+  service:
+    system-id: ${OPENEHR_SERVICE_SYSTEM_ID:relational-openehr}
 logging:
   level:
     root: ${LOG_LEVEL:INFO}

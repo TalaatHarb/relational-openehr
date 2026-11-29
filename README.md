@@ -60,6 +60,7 @@ databases. The driver is inferred from the JDBC URL, and all three are packaged.
 | `LIQUIBASE_ENABLED` | `true`; setting false deliberately skips migrations |
 | `LIQUIBASE_CHANGE_LOG` | `classpath:db/changelog/db.changelog-master.xml` |
 | `LOG_LEVEL` | `INFO` |
+| `OPENEHR_SERVICE_SYSTEM_ID` | `relational-openehr`; creating-system component of service-generated version UIDs (1-64 letters, digits, dots, underscores or hyphens) |
 
 Standard overrides such as `SPRING_DATASOURCE_URL`,
 `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD`,
@@ -83,6 +84,7 @@ The sample persistence model covers all **34 application tables** under
 | `repository` | One Spring Data `JpaRepository` per entity, patient/current-visit query methods, and typed assessment/measurement projections |
 | `dto` | Matching Lombok POJOs with the same property names and Java types |
 | `mapper` | One Spring MapStruct mapper per entity/DTO pair, plus shared configuration and single/list mapping methods |
+| `service` | Transactional visit creation/correction/deletion, bounded chart reads, and explicit OPT2/RM validation |
 
 Inject a mapper such as `DataValueMapper` into a Spring-managed caller. Within
 an application-managed transaction, map and persist a populated DTO:
@@ -133,8 +135,8 @@ Lombok is excluded from the executable jar.
 
 Liquibase remains the only schema owner: `spring.jpa.hibernate.ddl-auto=none`.
 Do not use Hibernate `create`, `create-drop` or `update` against this schema.
-The runner still migrates and exits; no service API, web endpoint,
-RM graph serializer or production validation boundary is added by these samples.
+The runner still migrates and exits. Injectable services are described below;
+there is no web endpoint or universal RM graph serializer.
 The current-version/order-status views remain SQL query projections, not
 writable entities. H2 JPA integration checks cover the real migrated tables,
 column/primary-key coverage, large payload round-trips, generated fields,
@@ -150,6 +152,75 @@ the same H2 file and confirms patient isolation. Additional cases cover
 incomplete/deleted heads and composite repository IDs. These tests run
 automatically under the existing Windows/Linux H2 `mvn verify` CI jobs; no
 profile, Docker service or server-database configuration is required.
+
+## Transactional visit services
+
+Inject `VisitService` and `VisitHistoryService` into a Spring-managed caller.
+Prepare a `VisitCommand` with an existing EHR/template, visit time, language,
+territory, composer JSON, location, a nonempty measurement list and one coded
+assessment with a narrative note. Measurements identify their registered
+OBSERVATION archetype, element node, label, exact magnitude, units and event
+time; assessments identify their EVALUATION archetype and diagnosis/note nodes.
+The patient subject comes from the EHR status, not caller-supplied patient JSON.
+EHR/metadata provisioning continues to use the repositories.
+
+```java
+VisitVersion saved = visitService.create(command);
+VisitVersion corrected = visitService.correct(
+        saved.versionedObjectId(), saved.versionUid(), replacementCommand);
+var page = visitHistoryService.history(command.ehrId(), since, through, 0, 20);
+VisitVersion deleted = visitService.delete(
+        command.ehrId(), corrected.versionedObjectId(), corrected.versionUid(), committerJson);
+```
+
+Each write assigns storage IDs and flushes dependencies in order, then writes
+the contribution and VERSION last to seal the immutable graph. A service call
+commits atomically when it owns the transaction, or joins the caller's Spring
+transaction. Corrections are **complete replacement snapshots**, not entity
+updates or patches. Patient-scoped object/head locks serialize cooperating
+writers; a changed expected head or a deletion tombstone raises
+`StaleVersionException`. Tombstones return a null composition ID and leave
+historical snapshots available for audit. Database guards remain the backstop
+for direct writers; database/lock failures propagate rather than being hidden.
+
+The writer checks metadata existence/RM types, the EHR's modifiable flag,
+required values, JSON object syntax and exact `NUMERIC(38,12)` representability.
+Clinical times must be complete `Instant` values with at most microsecond
+precision and years 0001-9999; values are not silently rounded. It builds a
+deliberately narrow workflow shape: event COMPOSITION, point-observation
+histories, and one coded diagnosis plus text note. It is not a general
+archetype-driven graph builder or clinical decision engine.
+
+`VisitHistoryService.history` returns a `Slice<VisitSummary>` without a count
+query, using an inclusive visit-start UTC interval, zero-based pages and sizes
+1-100. Ordering is stable by start time/composition ID. `chart` accepts the
+same bounds plus a `ChartQuery`, and reads typed measurements/assessments from
+**only that page's immutable snapshot IDs**, in one read-only transaction.
+Measurements also respect the upper event-time cutoff. Only current complete
+heads appear; this is not historical "as-of commit time" reconstruction.
+The queryable flag is enforced. Separate page requests are not a frozen
+multi-request snapshot, and page size bounds visits, not all descendant rows.
+Services enforce EHR ownership, **not caller authorization or consent**; a
+hosting application must authorize access before invoking them.
+
+`TemplateValidationService.validate(templateKey, canonicalPayload)` validates
+complete canonical RM JSON against an existing **OPT2_JSON** definition using
+Archie 4.1.0, including RM invariants and archetype constraints. Invalid JSON,
+wrong roots, unsupported formats and constraint violations raise
+`VisitValidationException`; there is no permissive fallback or remote download.
+Archie is now packaged as a production dependency. Compilation/registration
+of ADL into trusted, self-contained OPT2 remains outside the service.
+
+Measurements/assessments can optionally carry a `VisitCommand.TemplatePayload`.
+The writer validates it before writing, checks its archetype and exposed
+language/encoding/subject/provider/value projections, and retains it on the
+entry LOCATABLE. Observations must describe one matching point event and
+history origin; ambiguous element nodes are rejected. Without that optional
+payload, only workflow/relational validation applies. A composition template
+reference alone does **not** make the generated graph template-conformant:
+full COMPOSITION conformance and unprojected subtree/node agreement remain
+outside this narrow builder. Direct repository/SQL writes bypass these
+application checks, though database integrity guards still apply.
 
 ## Implemented phases
 
@@ -177,7 +248,7 @@ The migration account also needs trigger/function creation privileges.
 | 9. Care-order workflows | `038` | Same-patient ACTION/INSTRUCTION/ACTIVITY links and a version-aware order-status view |
 
 Original ADL 2 observation/evaluation fixtures and generated OPT2 templates
-are validated with test-scoped [Archie 4.1.0](https://github.com/openEHR/archie)
+are validated with [Archie 4.1.0](https://github.com/openEHR/archie)
 (Apache-2.0). They are not copied CKM artifacts or clinical recommendations.
 
 See the [RM coverage inventory](docs/rm-coverage.md) for the implemented
@@ -313,8 +384,12 @@ measurement removal, tombstones, two competing writers, mixed-offset UTC
 ordering, and medication/laboratory action completion/cancellation and rollback.
 `ArchetypeFixtureTest` compiles the original ADL fixtures, generates OPT2 and RM
 instances, rejects constraint violations, and validates persisted payloads after
-reopening H2. The validator is test-only; incoming production payloads still
-require an application validation boundary.
+reopening H2. `VisitServiceScenarioTest` reuses all three patient fixtures
+through the services, verifies restart persistence, patient isolation,
+current-head correction/deletion, concurrent stale-edit rejection, rollback
+after a late VERSION failure, outer-transaction rollback/reader isolation,
+bounded pages and event cutoffs, EHR flags, and production OPT2 validation.
+These tests run automatically in the same H2 CI jobs.
 
 Push/PR CI runs H2 file databases on Windows and Linux. PostgreSQL/MySQL jobs
 are deferred by default; they can be explicitly enabled through the workflow's

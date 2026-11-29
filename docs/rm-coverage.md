@@ -24,12 +24,12 @@ in a transaction and kept consistent by the writer.
 
 | Model / attributes | R: stored mapping | P: retained object details | D / U |
 | --- | --- | --- | --- |
-| Archetype metadata | `oe_archetype`: archetype ID, RM type/version, ADL version, language, concept, source URI | `definition`: full ADL document | Test-only: original ADL 2 fixtures parsed/compiled with Archie; U: runtime validation and CKM synchronization |
-| Template metadata | `oe_template`: storage key, template ID/version, root archetype FK, format | `definition`: full OPT or other declared format | Test-only: generated OPT2 and instance validation; U: a production template compilation service |
+| Archetype metadata | `oe_archetype`: archetype ID, RM type/version, ADL version, language, concept, source URI | `definition`: full ADL document | Original ADL 2 fixtures parsed/compiled with Archie in tests; runtime OPT2 payload validation is explicit; U: ADL compilation service and CKM synchronization |
+| Template metadata | `oe_template`: storage key, template ID/version, root archetype FK, format | `definition`: full OPT or other declared format | `TemplateValidationService` validates canonical RM against registered OPT2_JSON; U: a production template compilation service |
 | LOCATABLE | `oe_locatable`: storage ID, parent/root FKs, EHR FK, RM type, node ID, display name, UID, archetype/template references, RM version, attribute name, ordinal | `name_payload` for coded/rich names; `feeder_audit`; optional complete `rm_payload` | D: maintained `root_id`; paths/child collections; `archetype_path` remains writer-maintained |
 | ARCHETYPED | Archetype ID, template key and RM version on `oe_locatable` | Other details, if present, in the enclosing `rm_payload` | U: validation of archetype identifiers/versions and template compatibility |
 | EHR | `oe_ehr`: storage key, RM UID, system ID, lexical creation time | No full-EHR payload column | D: owned compositions, contributions and status snapshots from their owner FKs; U: current-status/directory resolver |
-| EHR_STATUS | `oe_ehr_status`: locatable/EHR FKs, queryable/modifiable flags; `other_details` as a child ITEM_STRUCTURE when supplied | `subject` as PARTY_SELF | U: interpreting flags as an authorization or query policy |
+| EHR_STATUS | `oe_ehr_status`: locatable/EHR FKs, queryable/modifiable flags; `other_details` as a child ITEM_STRUCTURE when supplied | `subject` as PARTY_SELF | Visit services honor the flags for reads/writes; U: caller authorization and consent enforcement |
 | EHR_ACCESS | Locatable identity can use `rm_type = 'EHR_ACCESS'`; no subtype table | Complete object in `oe_locatable.rm_payload` | U: access-control settings interpretation, consent and ACL enforcement |
 | COMPOSITION | `oe_composition`: locatable/EHR FKs, language, territory, category code/display | `composer` as PARTY_PROXY | D: content via SECTION/ENTRY and containment; U: category/context/cardinality validation |
 | EVENT_CONTEXT | `oe_event_context`: composition FK, lexical start/end time, location, setting code/display | `health_care_facility`, `other_context` | D: maintained UTC/status projections; participations are R; U: interval validation and visit grouping |
@@ -234,7 +234,7 @@ H2 guards require the migration classes on each embedded writer's classpath.
 PostgreSQL/MySQL guard implementations are supplied but execution remains
 deferred; only H2 is currently verified.
 
-## Validated fixtures, not a production validator
+## Explicit runtime validation and validated fixtures
 
 `src/test/resources/archetypes` contains two original synthetic ADL 2.0.6
 archetypes: a bounded dimensionless observation and a constrained text
@@ -244,5 +244,25 @@ RM invariants, reject invalid values, and validate stored templates/payloads
 after H2 file readback. These tests store complete root payloads; they are not
 a universal RM-to-relational mapper. The older clinical workflow fixtures
 remain deliberately synthetic and minimally populated, not conformance examples.
-No CKM content is copied or synchronized. Archie is test-scoped and does not
-validate production writes or become part of the executable migration jar.
+No CKM content is copied or synchronized. Archie is now a production dependency:
+`TemplateValidationService` validates complete canonical RM JSON against a
+registered, self-contained OPT2_JSON template. Wrong/missing roots, malformed
+definitions/payloads, unsupported formats and constraint violations fail
+explicitly. It does not compile ADL or resolve external archetypes remotely.
+
+The transactional `VisitService` creates a limited observation/diagnosis graph,
+seals it only after flushing dependencies, and handles expected-head corrections
+and tombstones. It enforces metadata types, EHR ownership/modifiability,
+required fields, JSON syntax, microsecond UTC precision and exact quantity
+projections. Optional entry `TemplatePayload`s pass full OPT2/RM validation and
+agreement checks for exposed fields before persistence. Without them, the
+workflow builder is **not** performing archetype validation. A referenced
+composition template alone does not validate the generated composition.
+Unprojected node/subtree agreement, terminology meaning, general serialization
+and caller authorization remain unsupported. Direct repository/SQL callers
+bypass application validation; the database guards remain unchanged.
+
+`VisitHistoryService` enforces queryability and supplies bounded, stable-order
+current-head pages and page-scoped chart projections. Date bounds apply to
+visit start; measurements also apply the upper event-time cutoff. These are
+current clinical snapshots, not a temporal reconstruction of old head states.
