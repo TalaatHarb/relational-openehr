@@ -281,3 +281,33 @@ authorization, terminology validation and clinical reasoning remain external.
 The separate `ArchetypeFixtureTest` validates original ADL/OPT2/RM payload
 fixtures with Archie; it does not upgrade the minimal workflow fixtures into
 full RM conformance examples or add validation to production writes.
+
+### Spring Data repository scenarios
+
+`RepositoryPatientVisitScenarioTest` reuses the JDBC suite's immutable clinical
+fixtures, but all setup writes and chart reads go through JPA entities and Spring
+Data repositories, without test-side SQL or `EntityManager` queries.
+Repositories exist for every mapped table, including the composite folder-item
+key.
+
+`CompositionRepository.findCurrentByEhrIdAndStartedOnOrBefore` implements the
+same complete-live-head policy in JPQL and applies an inclusive UTC cutoff.
+Pass the selected IDs to `EntryRepository.findAssessmentsInCompositions` and
+`DataValueRepository.findMeasurementsInCompositions`; both also constrain the
+EHR to reject mismatched-patient requests. Their typed projections retain event
+times, codes, notes, units, numeric values and canonical payloads. These child
+queries read explicitly selected snapshots; they do not independently choose
+current versions or implement authorization.
+
+The three visit cases retain the ten-step logs, shared-patient isolation,
+superseded-version exclusion and clinical-event-time assertions. An independent
+`REQUIRES_NEW` read transaction verifies uncommitted changes are invisible.
+After commit, each case closes and restarts the application on the same H2 file
+before checking the persisted chart. Separate cases reject historical fallback
+after incomplete/deleted heads and verify repository composite-ID lookup.
+The tests also use a non-UTC Hibernate JDBC timezone to exercise UTC bindings.
+
+They are discovered by the existing `mvn verify` H2 CI jobs on Windows/Linux,
+always use temporary H2 files, and do not consume `TEST_DB_*` server settings.
+Fixture payloads remain storage/workflow examples, not full RM conformance
+fixtures or clinical recommendations.

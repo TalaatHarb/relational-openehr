@@ -72,6 +72,85 @@ For a non-default PostgreSQL schema, provision it and set both the JDBC
 On Unix shells, use `export DB_URL='...'` instead of PowerShell's `$env:DB_URL`.
 Do not commit passwords or pass them on a shared machine's command line.
 
+## JPA entities, repositories, DTOs and mappers
+
+The sample persistence model covers all **34 application tables** under
+`net.talaatharb.openehr`:
+
+| Package | Contents |
+| --- | --- |
+| `entity` | One JPA entity per table, Lombok getters/setters/no-argument constructors, and `FolderItemId` for the composite `(folder_id, ordinal)` key |
+| `repository` | One Spring Data `JpaRepository` per entity, patient/current-visit query methods, and typed assessment/measurement projections |
+| `dto` | Matching Lombok POJOs with the same property names and Java types |
+| `mapper` | One Spring MapStruct mapper per entity/DTO pair, plus shared configuration and single/list mapping methods |
+
+Inject a mapper such as `DataValueMapper` into a Spring-managed caller. Within
+an application-managed transaction, map and persist a populated DTO:
+
+```java
+DataValueEntity entity = dataValueMapper.toEntity(dto);
+DataValueEntity saved = dataValueRepository.saveAndFlush(entity);
+DataValueDto stored = dataValueMapper.toDto(saved);
+```
+
+These are deliberately **flat row models**: foreign keys remain scalar IDs,
+not lazy associations or nested DTO graphs. Shared LOCATABLE/subtype primary
+keys must be assigned explicitly. There are no cascades or automatic UUIDs.
+Flush dependencies before referencing them, and flush the complete draft graph
+before persisting its VERSION last. Do not rely on ORM batching to infer scalar
+foreign-key insert ordering. The existing database guards still reject updates
+to sealed snapshots; corrections require new rows and a successor version.
+Use a single outer Spring transaction for the whole graph. `saveAndFlush` flushes
+but does not commit that transaction. Assigned IDs can cause Spring Data to
+merge, so use the **returned entity** for generated values rather than assuming
+the input object became managed.
+
+`EhrRepository.findByUidValue` resolves a public EHR UID.
+`CompositionRepository.findCurrentByEhrIdAndStartedOnOrBefore` selects complete
+live heads through an inclusive UTC cutoff, excluding superseded versions and
+never falling back after an incomplete/deleted head.
+`EntryRepository.findAssessmentsInCompositions` and
+`DataValueRepository.findMeasurementsInCompositions` read selected snapshots
+with explicit EHR, archetype and node filters, returning immutable typed query
+results. Select authorized current composition IDs first; these lower-level
+queries intentionally also support explicitly selected historical snapshots.
+`VersionRepository` supports local data/head lookups; `FolderItemRepository`
+uses `FolderItemId`, not a scalar string.
+
+Root IDs, revisions, fixed discriminator defaults and UTC/status projections
+are database-owned, non-insertable/non-updatable fields. Hibernate `@Generated`
+refreshes them after the relevant inserts/updates; use the mapped entity after
+flushing when returning a DTO. Values supplied in DTOs for those fields do not
+override the database. UTC projections use direct JDBC `LocalDateTime` binding
+to avoid timezone shifts. Lexical RM times remain `String`, quantities use
+`BigDecimal`, and nullable scalar values use wrapper types.
+
+Large payloads are `String` fields using JDBC text binding rather than LOB
+locators. MapStruct copies these strings without interpreting JSON/ADL. Mapping
+has compile-time errors for unmapped source or target properties; Maven
+configures Lombok, its MapStruct binding and the MapStruct annotation processor.
+Lombok is excluded from the executable jar.
+
+Liquibase remains the only schema owner: `spring.jpa.hibernate.ddl-auto=none`.
+Do not use Hibernate `create`, `create-drop` or `update` against this schema.
+The runner still migrates and exits; no service API, web endpoint,
+RM graph serializer or production validation boundary is added by these samples.
+The current-version/order-status views remain SQL query projections, not
+writable entities. H2 JPA integration checks cover the real migrated tables,
+column/primary-key coverage, large payload round-trips, generated fields,
+composite IDs and sealed-snapshot rejection. Server-database execution remains
+deferred.
+
+`RepositoryPatientVisitScenarioTest` replicates the chronic-care, routine-check
+and pregnancy visits using only entities and repository methods for fixture
+writes and clinical reads. Each case seeds all three patients, excludes corrected
+historical snapshots, checks measurements/diagnoses, compares writer visibility
+with an independent transaction, commits, then restarts the application against
+the same H2 file and confirms patient isolation. Additional cases cover
+incomplete/deleted heads and composite repository IDs. These tests run
+automatically under the existing Windows/Linux H2 `mvn verify` CI jobs; no
+profile, Docker service or server-database configuration is required.
+
 ## Implemented phases
 
 The master changelog explicitly includes 39 XML files in dependency order.

@@ -39,11 +39,12 @@ class PatientVisitScenarioTest {
 
     private static final Logger LOG = LoggerFactory.getLogger(PatientVisitScenarioTest.class);
 
-    private static final String COMPOSITION_ARCHETYPE = "openEHR-EHR-COMPOSITION.test_visit.v1";
-    private static final String DIAGNOSIS_ARCHETYPE = "openEHR-EHR-EVALUATION.test_diagnosis.v1";
-    private static final String TERMINOLOGY = "local.test";
-    private static final String SUBJECT = "{\"_type\":\"PARTY_SELF\"}";
-    private static final String CLINICIAN = "{\"_type\":\"PARTY_IDENTIFIED\",\"name\":\"Fixture clinician\"}";
+    // Shared immutable fixtures keep the JDBC and repository visit scenarios aligned.
+    static final String COMPOSITION_ARCHETYPE = "openEHR-EHR-COMPOSITION.test_visit.v1";
+    static final String DIAGNOSIS_ARCHETYPE = "openEHR-EHR-EVALUATION.test_diagnosis.v1";
+    static final String TERMINOLOGY = "local.test";
+    static final String SUBJECT = "{\"_type\":\"PARTY_SELF\"}";
+    static final String CLINICIAN = "{\"_type\":\"PARTY_IDENTIFIED\",\"name\":\"Fixture clinician\"}";
 
     private static final String LEAF_COMPOSITIONS = """
             WITH leaf_compositions AS (
@@ -65,7 +66,7 @@ class PatientVisitScenarioTest {
     private static final Diagnosis ANTENATAL = new Diagnosis("antenatal-follow-up", "Pregnancy follow-up",
             "Reviewed gestational age, maternal blood pressure and fetal heart rate.");
 
-    private static final Scenario CHRONIC = new Scenario("Chronic care",
+    static final Scenario CHRONIC = new Scenario("Chronic care",
             "10000000-0000-0000-0000-000000000001",
             List.of(
                     visit("2026-01-10T09:00:00Z", DIABETES,
@@ -75,7 +76,7 @@ class PatientVisitScenarioTest {
             visit("2026-07-10T09:00:00Z", DIABETES,
                     reading(Metric.SYSTOLIC, "136"), reading(Metric.HBA1C, "7.0")));
 
-    private static final Scenario ROUTINE_CHECK = new Scenario("Routine checkup",
+    static final Scenario ROUTINE_CHECK = new Scenario("Routine checkup",
             "10000000-0000-0000-0000-000000000002",
             List.of(
                     visit("2024-07-10T10:00:00Z", RESPIRATORY,
@@ -85,7 +86,7 @@ class PatientVisitScenarioTest {
             visit("2026-07-10T10:00:00Z", ROUTINE,
                     reading(Metric.SYSTOLIC, "118"), reading(Metric.PULSE, "68")));
 
-    private static final Scenario PREGNANCY = new Scenario("Pregnancy follow-up",
+    static final Scenario PREGNANCY = new Scenario("Pregnancy follow-up",
             "10000000-0000-0000-0000-000000000003",
             List.of(
                     visit("2026-03-04T11:00:00Z", ANTENATAL,
@@ -98,7 +99,7 @@ class PatientVisitScenarioTest {
                     reading(Metric.SYSTOLIC, "114"), reading(Metric.GESTATIONAL_AGE, "28"),
                     reading(Metric.FETAL_HEART_RATE, "146")));
 
-    private static final List<Scenario> SCENARIOS = List.of(CHRONIC, ROUTINE_CHECK, PREGNANCY);
+    static final List<Scenario> SCENARIOS = List.of(CHRONIC, ROUTINE_CHECK, PREGNANCY);
 
     @TempDir
     Path directory;
@@ -807,12 +808,12 @@ class PatientVisitScenarioTest {
         }
     }
 
-    private static String quantityPayload(Reading reading) {
+    static String quantityPayload(Reading reading) {
         return "{\"_type\":\"DV_QUANTITY\",\"magnitude\":" + reading.magnitude.toPlainString()
                 + ",\"units\":\"" + reading.metric.units + "\"}";
     }
 
-    private static String diagnosisPayload(Diagnosis diagnosis) {
+    static String diagnosisPayload(Diagnosis diagnosis) {
         return "{\"_type\":\"DV_CODED_TEXT\",\"value\":\"" + diagnosis.label
                 + "\",\"defining_code\":{\"terminology_id\":{\"value\":\"" + TERMINOLOGY
                 + "\"},\"code_string\":\"" + diagnosis.code + "\"}}";
@@ -826,30 +827,30 @@ class PatientVisitScenarioTest {
         return new Visit(Instant.parse(time), List.of(readings), diagnosis);
     }
 
-    private enum Metric {
+    enum Metric {
         SYSTOLIC("Systolic blood pressure", "mm[Hg]"),
         HBA1C("HbA1c", "%"),
         PULSE("Pulse", "/min"),
         GESTATIONAL_AGE("Gestational age", "wk"),
         FETAL_HEART_RATE("Fetal heart rate", "/min");
 
-        private final String label;
-        private final String units;
+        final String label;
+        final String units;
 
         Metric(String label, String units) {
             this.label = label;
             this.units = units;
         }
 
-        private String archetype() {
+        String archetype() {
             return "openEHR-EHR-OBSERVATION.test_" + name().toLowerCase(Locale.ROOT) + ".v1";
         }
     }
 
-    private record Reading(Metric metric, BigDecimal magnitude) { }
-    private record Diagnosis(String code, String label, String note) { }
-    private record Visit(Instant time, List<Reading> readings, Diagnosis diagnosis) { }
-    private record Scenario(String name, String ehrUid, List<Visit> history, Visit today) { }
+    record Reading(Metric metric, BigDecimal magnitude) { }
+    record Diagnosis(String code, String label, String note) { }
+    record Visit(Instant time, List<Reading> readings, Diagnosis diagnosis) { }
+    record Scenario(String name, String ehrUid, List<Visit> history, Visit today) { }
     private record Snapshot(String compositionId, String objectId, String versionUid, int version) { }
     private record Measurement(Instant time, BigDecimal magnitude, String units, String payload) { }
     private record Assessment(Instant time, String code, String label, String note, String payload) { }
