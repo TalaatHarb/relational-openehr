@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd">
+    <changeSet id="004-ehr-status" author="relational-openehr">
+        <createTable tableName="oe_ehr_status">
+            <column name="id" type="varchar(36)"><constraints primaryKey="true" nullable="false" references="oe_locatable(id)" foreignKeyName="fk_status_locatable"/></column>
+            <column name="ehr_id" type="varchar(36)"><constraints nullable="false" references="oe_ehr(ehr_id)" foreignKeyName="fk_status_ehr"/></column>
+            <column name="subject" type="clob"><constraints nullable="false"/></column>
+            <column name="is_queryable" type="boolean"><constraints nullable="false"/></column>
+            <column name="is_modifiable" type="boolean"><constraints nullable="false"/></column>
+        </createTable>
+        <createIndex tableName="oe_ehr_status" indexName="ix_status_ehr"><column name="ehr_id"/></createIndex>
+        <rollback><dropTable tableName="oe_ehr_status"/></rollback>
+    </changeSet>
+</databaseChangeLog>

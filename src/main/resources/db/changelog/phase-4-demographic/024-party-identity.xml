@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd">
+    <changeSet id="024-party-identity" author="relational-openehr">
+        <createTable tableName="oe_party_identity">
+            <column name="id" type="varchar(36)"><constraints primaryKey="true" nullable="false" references="oe_locatable(id)" foreignKeyName="fk_identity_locatable"/></column>
+            <column name="party_id" type="varchar(36)"><constraints nullable="false" references="oe_party(id)" foreignKeyName="fk_identity_party"/></column>
+            <column name="details_id" type="varchar(36)"><constraints nullable="false" references="oe_item_structure(id)" foreignKeyName="fk_identity_details"/></column>
+        </createTable>
+        <createIndex tableName="oe_party_identity" indexName="ix_identity_party"><column name="party_id"/></createIndex>
+        <createIndex tableName="oe_party_identity" indexName="ix_identity_details"><column name="details_id"/></createIndex>
+        <rollback><dropTable tableName="oe_party_identity"/></rollback>
+    </changeSet>
+</databaseChangeLog>

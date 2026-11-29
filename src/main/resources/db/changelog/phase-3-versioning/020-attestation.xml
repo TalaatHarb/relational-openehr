@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd">
+    <changeSet id="020-attestation" author="relational-openehr">
+        <createTable tableName="oe_attestation">
+            <column name="id" type="varchar(36)"><constraints primaryKey="true" nullable="false"/></column>
+            <column name="version_id" type="varchar(36)"><constraints nullable="false" references="oe_version(id)" foreignKeyName="fk_attestation_version"/></column>
+            <column name="audit" type="clob"><constraints nullable="false"/></column>
+            <column name="reason" type="clob"><constraints nullable="false"/></column>
+            <column name="is_pending" type="boolean"><constraints nullable="false"/></column>
+            <column name="attested_view" type="clob"/>
+            <column name="proof" type="clob"/>
+            <column name="items" type="clob"/>
+        </createTable>
+        <createIndex tableName="oe_attestation" indexName="ix_attestation_version"><column name="version_id"/></createIndex>
+        <rollback><dropTable tableName="oe_attestation"/></rollback>
+    </changeSet>
+</databaseChangeLog>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd">
+    <changeSet id="026-address" author="relational-openehr">
+        <createTable tableName="oe_address">
+            <column name="id" type="varchar(36)"><constraints primaryKey="true" nullable="false" references="oe_locatable(id)" foreignKeyName="fk_address_locatable"/></column>
+            <column name="contact_id" type="varchar(36)"><constraints nullable="false" references="oe_contact(id)" foreignKeyName="fk_address_contact"/></column>
+            <column name="details_id" type="varchar(36)"><constraints nullable="false" references="oe_item_structure(id)" foreignKeyName="fk_address_details"/></column>
+        </createTable>
+        <createIndex tableName="oe_address" indexName="ix_address_contact"><column name="contact_id"/></createIndex>
+        <createIndex tableName="oe_address" indexName="ix_address_details"><column name="details_id"/></createIndex>
+        <rollback><dropTable tableName="oe_address"/></rollback>
+    </changeSet>
+</databaseChangeLog>

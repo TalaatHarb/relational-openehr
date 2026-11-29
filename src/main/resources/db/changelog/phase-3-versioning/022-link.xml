@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd">
+    <changeSet id="022-link" author="relational-openehr">
+        <createTable tableName="oe_link">
+            <column name="id" type="varchar(36)"><constraints primaryKey="true" nullable="false"/></column>
+            <column name="source_id" type="varchar(36)"><constraints nullable="false" references="oe_locatable(id)" foreignKeyName="fk_link_source"/></column>
+            <column name="meaning" type="clob"><constraints nullable="false"/></column>
+            <column name="type_value" type="clob"><constraints nullable="false"/></column>
+            <column name="target_uri" type="varchar(2048)"><constraints nullable="false"/></column>
+        </createTable>
+        <createIndex tableName="oe_link" indexName="ix_link_source"><column name="source_id"/></createIndex>
+        <rollback><dropTable tableName="oe_link"/></rollback>
+    </changeSet>
+</databaseChangeLog>

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd">
+    <changeSet id="008-entry" author="relational-openehr">
+        <createTable tableName="oe_entry">
+            <column name="id" type="varchar(36)"><constraints primaryKey="true" nullable="false" references="oe_locatable(id)" foreignKeyName="fk_entry_locatable"/></column>
+            <column name="composition_id" type="varchar(36)"><constraints nullable="false" references="oe_composition(id)" foreignKeyName="fk_entry_composition"/></column>
+            <column name="entry_type" type="varchar(32)"><constraints nullable="false"/></column>
+            <column name="language" type="varchar(32)"/>
+            <column name="encoding" type="varchar(32)"/>
+            <column name="subject" type="clob"/>
+            <column name="provider" type="clob"/>
+            <column name="workflow_id" type="clob"/>
+            <column name="guideline_id" type="clob"/>
+            <column name="narrative" type="clob"/>
+            <column name="expiry_time" type="varchar(64)"/>
+            <column name="workflow_definition" type="clob"/>
+            <column name="action_time" type="varchar(64)"/>
+            <column name="ism_transition" type="clob"/>
+            <column name="instruction_details" type="clob"/>
+        </createTable>
+        <createIndex tableName="oe_entry" indexName="ix_entry_composition"><column name="composition_id"/><column name="entry_type"/></createIndex>
+        <sql>ALTER TABLE oe_entry ADD CONSTRAINT ck_entry_type CHECK (entry_type IN ('OBSERVATION', 'EVALUATION', 'INSTRUCTION', 'ACTION', 'ADMIN_ENTRY', 'GENERIC_ENTRY'))</sql>
+        <sql>ALTER TABLE oe_entry ADD CONSTRAINT ck_entry_attributes CHECK (entry_type = 'GENERIC_ENTRY' OR (language IS NOT NULL AND encoding IS NOT NULL AND subject IS NOT NULL))</sql>
+        <sql>ALTER TABLE oe_entry ADD CONSTRAINT ck_instruction_narrative CHECK (entry_type &lt;&gt; 'INSTRUCTION' OR narrative IS NOT NULL)</sql>
+        <sql>ALTER TABLE oe_entry ADD CONSTRAINT ck_action_transition CHECK (entry_type &lt;&gt; 'ACTION' OR (action_time IS NOT NULL AND ism_transition IS NOT NULL))</sql>
+        <rollback><dropTable tableName="oe_entry"/></rollback>
+    </changeSet>
+</databaseChangeLog>

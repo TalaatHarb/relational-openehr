@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd">
+    <changeSet id="018-versioned-object" author="relational-openehr">
+        <createTable tableName="oe_versioned_object">
+            <column name="id" type="varchar(36)"><constraints primaryKey="true" nullable="false"/></column>
+            <column name="uid_value" type="varchar(255)"><constraints nullable="false" unique="true" uniqueConstraintName="uq_versioned_uid"/></column>
+            <column name="ehr_id" type="varchar(36)"><constraints references="oe_ehr(ehr_id)" foreignKeyName="fk_versioned_ehr"/></column>
+            <column name="object_type" type="varchar(64)"><constraints nullable="false"/></column>
+            <column name="owner_ref" type="clob"><constraints nullable="false"/></column>
+            <column name="time_created" type="varchar(64)"><constraints nullable="false"/></column>
+        </createTable>
+        <createIndex tableName="oe_versioned_object" indexName="ix_versioned_ehr"><column name="ehr_id"/><column name="object_type"/></createIndex>
+        <rollback><dropTable tableName="oe_versioned_object"/></rollback>
+    </changeSet>
+</databaseChangeLog>

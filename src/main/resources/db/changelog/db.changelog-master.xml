@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd">
+    <include file="phase-1-core/000-archetype.xml" relativeToChangelogFile="true"/>
+    <include file="phase-1-core/001-template.xml" relativeToChangelogFile="true"/>
+    <include file="phase-1-core/002-ehr.xml" relativeToChangelogFile="true"/>
+    <include file="phase-1-core/003-locatable.xml" relativeToChangelogFile="true"/>
+    <include file="phase-1-core/004-ehr-status.xml" relativeToChangelogFile="true"/>
+    <include file="phase-1-core/005-composition.xml" relativeToChangelogFile="true"/>
+    <include file="phase-1-core/006-event-context.xml" relativeToChangelogFile="true"/>
+    <include file="phase-2-clinical/007-section.xml" relativeToChangelogFile="true"/>
+    <include file="phase-2-clinical/008-entry.xml" relativeToChangelogFile="true"/>
+    <include file="phase-2-clinical/009-history.xml" relativeToChangelogFile="true"/>
+    <include file="phase-2-clinical/010-event.xml" relativeToChangelogFile="true"/>
+    <include file="phase-2-clinical/011-item-structure.xml" relativeToChangelogFile="true"/>
+    <include file="phase-2-clinical/012-cluster.xml" relativeToChangelogFile="true"/>
+    <include file="phase-2-clinical/013-data-value.xml" relativeToChangelogFile="true"/>
+    <include file="phase-2-clinical/014-element.xml" relativeToChangelogFile="true"/>
+    <include file="phase-2-clinical/015-activity.xml" relativeToChangelogFile="true"/>
+    <include file="phase-2-clinical/016-participation.xml" relativeToChangelogFile="true"/>
+    <include file="phase-3-versioning/017-contribution.xml" relativeToChangelogFile="true"/>
+    <include file="phase-3-versioning/018-versioned-object.xml" relativeToChangelogFile="true"/>
+    <include file="phase-3-versioning/019-version.xml" relativeToChangelogFile="true"/>
+    <include file="phase-3-versioning/020-attestation.xml" relativeToChangelogFile="true"/>
+    <include file="phase-3-versioning/021-folder.xml" relativeToChangelogFile="true"/>
+    <include file="phase-3-versioning/022-link.xml" relativeToChangelogFile="true"/>
+    <include file="phase-4-demographic/023-party.xml" relativeToChangelogFile="true"/>
+    <include file="phase-4-demographic/024-party-identity.xml" relativeToChangelogFile="true"/>
+    <include file="phase-4-demographic/025-contact.xml" relativeToChangelogFile="true"/>
+    <include file="phase-4-demographic/026-address.xml" relativeToChangelogFile="true"/>
+    <include file="phase-4-demographic/027-party-relationship.xml" relativeToChangelogFile="true"/>
+    <include file="phase-4-demographic/028-capability.xml" relativeToChangelogFile="true"/>
+    <include file="phase-5-exchange/029-extract.xml" relativeToChangelogFile="true"/>
+    <include file="phase-5-exchange/030-extract-chapter.xml" relativeToChangelogFile="true"/>
+    <include file="phase-5-exchange/031-extract-content.xml" relativeToChangelogFile="true"/>
+</databaseChangeLog>

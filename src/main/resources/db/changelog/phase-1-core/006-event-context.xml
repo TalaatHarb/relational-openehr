@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd">
+    <changeSet id="006-event-context" author="relational-openehr">
+        <createTable tableName="oe_event_context">
+            <column name="id" type="varchar(36)"><constraints primaryKey="true" nullable="false"/></column>
+            <column name="composition_id" type="varchar(36)"><constraints nullable="false" unique="true" uniqueConstraintName="uq_context_composition" references="oe_composition(id)" foreignKeyName="fk_context_composition"/></column>
+            <column name="start_time" type="varchar(64)"><constraints nullable="false"/></column>
+            <column name="end_time" type="varchar(64)"/>
+            <column name="location" type="varchar(255)"/>
+            <column name="setting_code" type="varchar(64)"><constraints nullable="false"/></column>
+            <column name="setting_value" type="varchar(255)"><constraints nullable="false"/></column>
+            <column name="health_care_facility" type="clob"/>
+            <column name="other_context" type="clob"/>
+        </createTable>
+        <rollback><dropTable tableName="oe_event_context"/></rollback>
+    </changeSet>
+</databaseChangeLog>

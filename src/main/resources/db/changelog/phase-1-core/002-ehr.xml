@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd">
+    <changeSet id="002-ehr" author="relational-openehr">
+        <createTable tableName="oe_ehr">
+            <column name="ehr_id" type="varchar(36)"><constraints primaryKey="true" nullable="false"/></column>
+            <column name="uid_value" type="varchar(255)"><constraints nullable="false" unique="true" uniqueConstraintName="uq_ehr_uid"/></column>
+            <column name="system_id" type="varchar(255)"><constraints nullable="false"/></column>
+            <column name="time_created" type="varchar(64)"><constraints nullable="false"/></column>
+        </createTable>
+        <rollback><dropTable tableName="oe_ehr"/></rollback>
+    </changeSet>
+</databaseChangeLog>

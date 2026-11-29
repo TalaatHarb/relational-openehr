@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd">
+    <changeSet id="014-element" author="relational-openehr">
+        <createTable tableName="oe_element">
+            <column name="id" type="varchar(36)"><constraints primaryKey="true" nullable="false" references="oe_locatable(id)" foreignKeyName="fk_element_locatable"/></column>
+            <column name="value_id" type="varchar(36)"><constraints unique="true" uniqueConstraintName="uq_element_value" references="oe_data_value(id)" foreignKeyName="fk_element_value"/></column>
+            <column name="null_flavour_code" type="varchar(64)"/>
+            <column name="null_flavour_value" type="varchar(255)"/>
+            <column name="null_reason" type="clob"/>
+        </createTable>
+        <sql>ALTER TABLE oe_element ADD CONSTRAINT ck_element_value CHECK ((value_id IS NOT NULL AND null_flavour_code IS NULL AND null_flavour_value IS NULL) OR (value_id IS NULL AND null_flavour_code IS NOT NULL AND null_flavour_value IS NOT NULL))</sql>
+        <rollback><dropTable tableName="oe_element"/></rollback>
+    </changeSet>
+</databaseChangeLog>

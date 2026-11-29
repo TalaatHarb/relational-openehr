@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd">
+    <changeSet id="003-locatable" author="relational-openehr">
+        <createTable tableName="oe_locatable">
+            <column name="id" type="varchar(36)"><constraints primaryKey="true" nullable="false"/></column>
+            <column name="parent_id" type="varchar(36)"><constraints references="oe_locatable(id)" foreignKeyName="fk_locatable_parent"/></column>
+            <column name="ehr_id" type="varchar(36)"><constraints references="oe_ehr(ehr_id)" foreignKeyName="fk_locatable_ehr"/></column>
+            <column name="rm_type" type="varchar(64)"><constraints nullable="false"/></column>
+            <column name="archetype_node_id" type="varchar(255)"><constraints nullable="false"/></column>
+            <column name="name_value" type="varchar(1024)"><constraints nullable="false"/></column>
+            <column name="name_payload" type="clob"/>
+            <column name="uid_value" type="varchar(255)"/>
+            <column name="archetype_id" type="varchar(255)"><constraints references="oe_archetype(archetype_id)" foreignKeyName="fk_locatable_archetype"/></column>
+            <column name="template_key" type="varchar(36)"><constraints references="oe_template(template_key)" foreignKeyName="fk_locatable_template"/></column>
+            <column name="rm_version" type="varchar(32)"/>
+            <column name="attribute_name" type="varchar(64)"/>
+            <column name="ordinal" type="int" defaultValueNumeric="0"><constraints nullable="false"/></column>
+            <column name="archetype_path" type="varchar(2048)"/>
+            <column name="feeder_audit" type="clob"/>
+            <column name="rm_payload" type="clob"/>
+        </createTable>
+        <createIndex tableName="oe_locatable" indexName="ix_locatable_parent"><column name="parent_id"/></createIndex>
+        <createIndex tableName="oe_locatable" indexName="ix_locatable_ehr"><column name="ehr_id"/><column name="rm_type"/></createIndex>
+        <createIndex tableName="oe_locatable" indexName="ix_locatable_archetype"><column name="archetype_id"/></createIndex>
+        <createIndex tableName="oe_locatable" indexName="ix_locatable_template"><column name="template_key"/></createIndex>
+        <sql>ALTER TABLE oe_locatable ADD CONSTRAINT ck_locatable_ordinal CHECK (ordinal &gt;= 0)</sql>
+        <rollback><dropTable tableName="oe_locatable"/></rollback>
+    </changeSet>
+</databaseChangeLog>

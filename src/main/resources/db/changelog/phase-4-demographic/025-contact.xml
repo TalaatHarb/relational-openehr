@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd">
+    <changeSet id="025-contact" author="relational-openehr">
+        <createTable tableName="oe_contact">
+            <column name="id" type="varchar(36)"><constraints primaryKey="true" nullable="false" references="oe_locatable(id)" foreignKeyName="fk_contact_locatable"/></column>
+            <column name="party_id" type="varchar(36)"><constraints nullable="false" references="oe_party(id)" foreignKeyName="fk_contact_party"/></column>
+            <column name="time_validity" type="clob"/>
+        </createTable>
+        <createIndex tableName="oe_contact" indexName="ix_contact_party"><column name="party_id"/></createIndex>
+        <rollback><dropTable tableName="oe_contact"/></rollback>
+    </changeSet>
+</databaseChangeLog>

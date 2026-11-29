@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd">
+    <changeSet id="009-history" author="relational-openehr">
+        <createTable tableName="oe_history">
+            <column name="id" type="varchar(36)"><constraints primaryKey="true" nullable="false" references="oe_locatable(id)" foreignKeyName="fk_history_locatable"/></column>
+            <column name="entry_id" type="varchar(36)"><constraints nullable="false" references="oe_entry(id)" foreignKeyName="fk_history_entry"/></column>
+            <column name="origin" type="varchar(64)"><constraints nullable="false"/></column>
+            <column name="period_value" type="varchar(128)"/>
+            <column name="duration_value" type="varchar(128)"/>
+        </createTable>
+        <createIndex tableName="oe_history" indexName="ix_history_entry"><column name="entry_id"/></createIndex>
+        <rollback><dropTable tableName="oe_history"/></rollback>
+    </changeSet>
+</databaseChangeLog>

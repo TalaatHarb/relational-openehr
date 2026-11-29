@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd">
+    <changeSet id="001-template" author="relational-openehr">
+        <createTable tableName="oe_template">
+            <column name="template_key" type="varchar(36)"><constraints primaryKey="true" nullable="false"/></column>
+            <column name="template_id" type="varchar(255)"><constraints nullable="false"/></column>
+            <column name="template_version" type="varchar(64)"><constraints nullable="false"/></column>
+            <column name="root_archetype_id" type="varchar(255)"><constraints nullable="false" references="oe_archetype(archetype_id)" foreignKeyName="fk_template_archetype"/></column>
+            <column name="format" type="varchar(32)"><constraints nullable="false"/></column>
+            <column name="definition" type="clob"><constraints nullable="false"/></column>
+        </createTable>
+        <addUniqueConstraint tableName="oe_template" columnNames="template_id,template_version" constraintName="uq_template_version"/>
+        <createIndex tableName="oe_template" indexName="ix_template_archetype"><column name="root_archetype_id"/></createIndex>
+        <rollback><dropTable tableName="oe_template"/></rollback>
+    </changeSet>
+</databaseChangeLog>

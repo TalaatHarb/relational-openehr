@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd">
+    <changeSet id="005-composition" author="relational-openehr">
+        <createTable tableName="oe_composition">
+            <column name="id" type="varchar(36)"><constraints primaryKey="true" nullable="false" references="oe_locatable(id)" foreignKeyName="fk_composition_locatable"/></column>
+            <column name="ehr_id" type="varchar(36)"><constraints nullable="false" references="oe_ehr(ehr_id)" foreignKeyName="fk_composition_ehr"/></column>
+            <column name="language" type="varchar(32)"><constraints nullable="false"/></column>
+            <column name="territory" type="varchar(32)"><constraints nullable="false"/></column>
+            <column name="category_code" type="varchar(64)"><constraints nullable="false"/></column>
+            <column name="category_value" type="varchar(255)"><constraints nullable="false"/></column>
+            <column name="composer" type="clob"><constraints nullable="false"/></column>
+        </createTable>
+        <createIndex tableName="oe_composition" indexName="ix_composition_ehr"><column name="ehr_id"/></createIndex>
+        <rollback><dropTable tableName="oe_composition"/></rollback>
+    </changeSet>
+</databaseChangeLog>

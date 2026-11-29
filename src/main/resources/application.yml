@@ -1,0 +1,19 @@
+spring:
+  application:
+    name: relational-openehr
+  main:
+    web-application-type: none
+    banner-mode: "off"
+  datasource:
+    url: ${DB_URL:jdbc:h2:file:./data/openehr;DB_CLOSE_ON_EXIT=FALSE}
+    username: ${DB_USERNAME:sa}
+    password: ${DB_PASSWORD:}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:2}
+      connection-timeout: ${DB_CONNECTION_TIMEOUT:30000}
+  liquibase:
+    enabled: ${LIQUIBASE_ENABLED:true}
+    change-log: ${LIQUIBASE_CHANGE_LOG:classpath:db/changelog/db.changelog-master.xml}
+logging:
+  level:
+    root: ${LOG_LEVEL:INFO}

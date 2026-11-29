@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd">
+    <changeSet id="027-party-relationship" author="relational-openehr">
+        <createTable tableName="oe_party_relationship">
+            <column name="id" type="varchar(36)"><constraints primaryKey="true" nullable="false" references="oe_locatable(id)" foreignKeyName="fk_relationship_locatable"/></column>
+            <column name="source_party_id" type="varchar(36)"><constraints nullable="false" references="oe_party(id)" foreignKeyName="fk_relationship_source"/></column>
+            <column name="target_ref" type="clob"><constraints nullable="false"/></column>
+            <column name="target_party_id" type="varchar(36)"><constraints references="oe_party(id)" foreignKeyName="fk_relationship_target"/></column>
+            <column name="time_validity" type="clob"/>
+        </createTable>
+        <createIndex tableName="oe_party_relationship" indexName="ix_relationship_source"><column name="source_party_id"/></createIndex>
+        <createIndex tableName="oe_party_relationship" indexName="ix_relationship_target"><column name="target_party_id"/></createIndex>
+        <rollback><dropTable tableName="oe_party_relationship"/></rollback>
+    </changeSet>
+</databaseChangeLog>

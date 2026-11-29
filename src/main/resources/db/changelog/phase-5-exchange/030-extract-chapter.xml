@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd">
+    <changeSet id="030-extract-chapter" author="relational-openehr">
+        <createTable tableName="oe_extract_chapter">
+            <column name="id" type="varchar(36)"><constraints primaryKey="true" nullable="false" references="oe_locatable(id)" foreignKeyName="fk_chapter_locatable"/></column>
+            <column name="extract_id" type="varchar(36)"><constraints nullable="false" references="oe_extract(id)" foreignKeyName="fk_chapter_extract"/></column>
+            <column name="entity_identifier" type="clob"/>
+            <column name="canonical_payload" type="clob"><constraints nullable="false"/></column>
+        </createTable>
+        <createIndex tableName="oe_extract_chapter" indexName="ix_chapter_extract"><column name="extract_id"/></createIndex>
+        <rollback><dropTable tableName="oe_extract_chapter"/></rollback>
+    </changeSet>
+</databaseChangeLog>

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd">
+    <changeSet id="013-data-value" author="relational-openehr">
+        <createTable tableName="oe_data_value">
+            <column name="id" type="varchar(36)"><constraints primaryKey="true" nullable="false"/></column>
+            <column name="rm_type" type="varchar(64)"><constraints nullable="false"/></column>
+            <column name="canonical_payload" type="clob"><constraints nullable="false"/></column>
+            <column name="text_value" type="clob"/>
+            <column name="magnitude" type="decimal(38,12)"/>
+            <column name="units" type="varchar(255)"/>
+            <column name="precision_value" type="int"/>
+            <column name="terminology_id" type="varchar(255)"/>
+            <column name="code_string" type="varchar(255)"/>
+            <column name="temporal_value" type="varchar(128)"/>
+            <column name="boolean_value" type="boolean"/>
+            <column name="uri_value" type="varchar(2048)"/>
+        </createTable>
+        <createIndex tableName="oe_data_value" indexName="ix_value_code"><column name="terminology_id"/><column name="code_string"/></createIndex>
+        <createIndex tableName="oe_data_value" indexName="ix_value_magnitude"><column name="rm_type"/><column name="magnitude"/></createIndex>
+        <rollback><dropTable tableName="oe_data_value"/></rollback>
+    </changeSet>
+</databaseChangeLog>

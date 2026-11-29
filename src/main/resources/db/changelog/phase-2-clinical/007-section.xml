@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd">
+    <changeSet id="007-section" author="relational-openehr">
+        <createTable tableName="oe_section">
+            <column name="id" type="varchar(36)"><constraints primaryKey="true" nullable="false" references="oe_locatable(id)" foreignKeyName="fk_section_locatable"/></column>
+            <column name="composition_id" type="varchar(36)"><constraints nullable="false" references="oe_composition(id)" foreignKeyName="fk_section_composition"/></column>
+        </createTable>
+        <createIndex tableName="oe_section" indexName="ix_section_composition"><column name="composition_id"/></createIndex>
+        <rollback><dropTable tableName="oe_section"/></rollback>
+    </changeSet>
+</databaseChangeLog>

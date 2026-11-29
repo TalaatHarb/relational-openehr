@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd">
+    <changeSet id="031-extract-content" author="relational-openehr">
+        <createTable tableName="oe_extract_content">
+            <column name="id" type="varchar(36)"><constraints primaryKey="true" nullable="false"/></column>
+            <column name="chapter_id" type="varchar(36)"><constraints nullable="false" references="oe_extract_chapter(id)" foreignKeyName="fk_content_chapter"/></column>
+            <column name="content_type" type="varchar(64)"><constraints nullable="false"/></column>
+            <column name="versioned_object_id" type="varchar(36)"><constraints references="oe_versioned_object(id)" foreignKeyName="fk_content_versioned"/></column>
+            <column name="ordinal" type="int"><constraints nullable="false"/></column>
+            <column name="canonical_payload" type="clob"><constraints nullable="false"/></column>
+        </createTable>
+        <addUniqueConstraint tableName="oe_extract_content" columnNames="chapter_id,ordinal" constraintName="uq_content_position"/>
+        <createIndex tableName="oe_extract_content" indexName="ix_content_versioned"><column name="versioned_object_id"/></createIndex>
+        <sql>ALTER TABLE oe_extract_content ADD CONSTRAINT ck_content_ordinal CHECK (ordinal &gt;= 0)</sql>
+        <rollback><dropTable tableName="oe_extract_content"/></rollback>
+    </changeSet>
+</databaseChangeLog>

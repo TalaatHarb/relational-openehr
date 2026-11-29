@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd">
+    <changeSet id="023-party" author="relational-openehr">
+        <createTable tableName="oe_party">
+            <column name="id" type="varchar(36)"><constraints primaryKey="true" nullable="false" references="oe_locatable(id)" foreignKeyName="fk_party_locatable"/></column>
+            <column name="party_type" type="varchar(32)"><constraints nullable="false"/></column>
+            <column name="type_value" type="clob"><constraints nullable="false"/></column>
+            <column name="languages" type="clob"/>
+            <column name="roles" type="clob"/>
+            <column name="performer_ref" type="clob"/>
+            <column name="time_validity" type="clob"/>
+            <column name="reverse_relationships" type="clob"/>
+        </createTable>
+        <sql>ALTER TABLE oe_party ADD CONSTRAINT ck_party_type CHECK (party_type IN ('PERSON', 'ORGANISATION', 'GROUP', 'AGENT', 'ROLE'))</sql>
+        <sql>ALTER TABLE oe_party ADD CONSTRAINT ck_role_performer CHECK (party_type &lt;&gt; 'ROLE' OR performer_ref IS NOT NULL)</sql>
+        <rollback><dropTable tableName="oe_party"/></rollback>
+    </changeSet>
+</databaseChangeLog>

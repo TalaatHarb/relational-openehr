@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd">
+    <changeSet id="017-contribution" author="relational-openehr">
+        <createTable tableName="oe_contribution">
+            <column name="id" type="varchar(36)"><constraints primaryKey="true" nullable="false"/></column>
+            <column name="uid_value" type="varchar(255)"><constraints nullable="false" unique="true" uniqueConstraintName="uq_contribution_uid"/></column>
+            <column name="ehr_id" type="varchar(36)"><constraints references="oe_ehr(ehr_id)" foreignKeyName="fk_contribution_ehr"/></column>
+            <column name="audit" type="clob"><constraints nullable="false"/></column>
+        </createTable>
+        <createIndex tableName="oe_contribution" indexName="ix_contribution_ehr"><column name="ehr_id"/></createIndex>
+        <rollback><dropTable tableName="oe_contribution"/></rollback>
+    </changeSet>
+</databaseChangeLog>

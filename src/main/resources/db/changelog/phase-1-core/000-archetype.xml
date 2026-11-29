@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd">
+    <changeSet id="000-archetype" author="relational-openehr">
+        <createTable tableName="oe_archetype">
+            <column name="archetype_id" type="varchar(255)"><constraints primaryKey="true" nullable="false"/></column>
+            <column name="rm_type" type="varchar(64)"><constraints nullable="false"/></column>
+            <column name="rm_version" type="varchar(32)"><constraints nullable="false"/></column>
+            <column name="adl_version" type="varchar(32)"><constraints nullable="false"/></column>
+            <column name="original_language" type="varchar(32)"><constraints nullable="false"/></column>
+            <column name="concept" type="varchar(255)"><constraints nullable="false"/></column>
+            <column name="definition" type="clob"><constraints nullable="false"/></column>
+            <column name="source_uri" type="varchar(2048)"/>
+        </createTable>
+        <rollback><dropTable tableName="oe_archetype"/></rollback>
+    </changeSet>
+</databaseChangeLog>

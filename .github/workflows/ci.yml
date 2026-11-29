@@ -1,0 +1,72 @@
+name: Database migrations
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  h2:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - run: mvn --batch-mode --no-transfer-progress verify
+
+  servers:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - database: postgresql
+            image: postgres:17
+            port: 5432
+            url: jdbc:postgresql://localhost:5432/openehr_test
+            username: openehr
+            health: pg_isready -U openehr -d openehr_test
+          - database: mysql
+            image: mysql:8.4
+            port: 3306
+            url: jdbc:mysql://localhost:3306/openehr_test?allowPublicKeyRetrieval=true&sslMode=DISABLED
+            username: openehr
+            health: mysqladmin ping -h 127.0.0.1 -ptest-password
+    services:
+      database:
+        image: ${{ matrix.image }}
+        env:
+          POSTGRES_DB: openehr_test
+          POSTGRES_USER: openehr
+          POSTGRES_PASSWORD: test-password
+          MYSQL_DATABASE: openehr_test
+          MYSQL_ROOT_PASSWORD: test-password
+          MYSQL_USER: openehr
+          MYSQL_PASSWORD: test-password
+        ports:
+          - ${{ matrix.port }}:${{ matrix.port }}
+        options: >-
+          --health-cmd="${{ matrix.health }}"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=12
+    env:
+      TEST_DB_URL: ${{ matrix.url }}
+      TEST_DB_USERNAME: ${{ matrix.username }}
+      TEST_DB_PASSWORD: test-password
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - run: mvn --batch-mode --no-transfer-progress verify

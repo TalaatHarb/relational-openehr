@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd">
+    <changeSet id="011-item-structure" author="relational-openehr">
+        <createTable tableName="oe_item_structure">
+            <column name="id" type="varchar(36)"><constraints primaryKey="true" nullable="false" references="oe_locatable(id)" foreignKeyName="fk_structure_locatable"/></column>
+            <column name="structure_type" type="varchar(32)"><constraints nullable="false"/></column>
+        </createTable>
+        <sql>ALTER TABLE oe_item_structure ADD CONSTRAINT ck_structure_type CHECK (structure_type IN ('ITEM_TREE', 'ITEM_LIST', 'ITEM_TABLE', 'ITEM_SINGLE'))</sql>
+        <rollback><dropTable tableName="oe_item_structure"/></rollback>
+    </changeSet>
+</databaseChangeLog>

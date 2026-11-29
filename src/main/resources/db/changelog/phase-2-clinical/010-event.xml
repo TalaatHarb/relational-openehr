@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd">
+    <changeSet id="010-event" author="relational-openehr">
+        <createTable tableName="oe_event">
+            <column name="id" type="varchar(36)"><constraints primaryKey="true" nullable="false" references="oe_locatable(id)" foreignKeyName="fk_event_locatable"/></column>
+            <column name="history_id" type="varchar(36)"><constraints nullable="false" references="oe_history(id)" foreignKeyName="fk_event_history"/></column>
+            <column name="event_type" type="varchar(32)"><constraints nullable="false"/></column>
+            <column name="time_value" type="varchar(64)"><constraints nullable="false"/></column>
+            <column name="width_value" type="varchar(128)"/>
+            <column name="math_function" type="clob"/>
+            <column name="sample_count" type="int"/>
+        </createTable>
+        <createIndex tableName="oe_event" indexName="ix_event_history"><column name="history_id"/></createIndex>
+        <sql>ALTER TABLE oe_event ADD CONSTRAINT ck_event_type CHECK (event_type IN ('POINT_EVENT', 'INTERVAL_EVENT'))</sql>
+        <sql>ALTER TABLE oe_event ADD CONSTRAINT ck_interval_event CHECK (event_type &lt;&gt; 'INTERVAL_EVENT' OR (width_value IS NOT NULL AND math_function IS NOT NULL))</sql>
+        <sql>ALTER TABLE oe_event ADD CONSTRAINT ck_event_sample_count CHECK (sample_count IS NULL OR sample_count &gt; 0)</sql>
+        <rollback><dropTable tableName="oe_event"/></rollback>
+    </changeSet>
+</databaseChangeLog>

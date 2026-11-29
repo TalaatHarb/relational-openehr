@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd">
+    <changeSet id="019-version" author="relational-openehr">
+        <createTable tableName="oe_version">
+            <column name="id" type="varchar(36)"><constraints primaryKey="true" nullable="false"/></column>
+            <column name="versioned_object_id" type="varchar(36)"><constraints nullable="false" references="oe_versioned_object(id)" foreignKeyName="fk_version_object"/></column>
+            <column name="version_uid" type="varchar(255)"><constraints nullable="false" unique="true" uniqueConstraintName="uq_version_uid"/></column>
+            <column name="version_type" type="varchar(32)"><constraints nullable="false"/></column>
+            <column name="preceding_version_uid" type="varchar(255)"/>
+            <column name="contribution_id" type="varchar(36)"><constraints nullable="false" references="oe_contribution(id)" foreignKeyName="fk_version_contribution"/></column>
+            <column name="data_id" type="varchar(36)"><constraints unique="true" uniqueConstraintName="uq_version_data" references="oe_locatable(id)" foreignKeyName="fk_version_data"/></column>
+            <column name="lifecycle_state_code" type="varchar(64)"><constraints nullable="false"/></column>
+            <column name="commit_audit" type="clob"><constraints nullable="false"/></column>
+            <column name="canonical_payload" type="clob"><constraints nullable="false"/></column>
+        </createTable>
+        <createIndex tableName="oe_version" indexName="ix_version_object"><column name="versioned_object_id"/></createIndex>
+        <createIndex tableName="oe_version" indexName="ix_version_contribution"><column name="contribution_id"/></createIndex>
+        <sql>ALTER TABLE oe_version ADD CONSTRAINT ck_version_type CHECK (version_type IN ('ORIGINAL_VERSION', 'IMPORTED_VERSION'))</sql>
+        <rollback><dropTable tableName="oe_version"/></rollback>
+    </changeSet>
+</databaseChangeLog>

@@ -1,2 +1,192 @@
 # relational-openehr
-Trying to handle OpenEHR models in a relational format. This will basically be a liquibase migration script to build openehr compatible models as database tables.
+
+A Java 21 / Maven migration-only application using Spring Boot 4 and Liquibase.
+It creates an openEHR-oriented relational persistence schema on **H2 file**,
+**PostgreSQL**, or **MySQL 8.0.16+** (enforced CHECK constraints required).
+There is no web server: startup applies pending migrations, closes the connection
+pool, and exits. Connection and migration failures produce a nonzero exit.
+
+## Run
+
+Requires JDK 21+ and Maven 3.6.3+.
+
+```powershell
+mvn --batch-mode --no-transfer-progress verify
+java -jar target\relational-openehr-0.1.0-SNAPSHOT.jar
+```
+
+By default this creates `data\openehr.mv.db`, relative to the working directory.
+The directory is created by H2 and ignored by Git. Subsequent runs validate
+checksums and apply only new changesets. Keep the XML paths, IDs and contents
+immutable after deployment; add a new numbered migration to evolve the schema.
+
+PostgreSQL (provision the database and an appropriately privileged user first):
+
+```powershell
+$env:DB_URL = "jdbc:postgresql://localhost:5432/openehr"
+$env:DB_USERNAME = "openehr"
+$env:DB_PASSWORD = "<your-password>"
+java -jar target\relational-openehr-0.1.0-SNAPSHOT.jar
+```
+
+MySQL:
+
+```powershell
+$env:DB_URL = "jdbc:mysql://localhost:3306/openehr?sslMode=VERIFY_IDENTITY"
+$env:DB_USERNAME = "openehr"
+$env:DB_PASSWORD = "<your-password>"
+java -jar target\relational-openehr-0.1.0-SNAPSHOT.jar
+```
+
+Use your deployment's TLS/certificate settings for remote databases. Create a
+MySQL database using `utf8mb4` and a case-sensitive collation if identifier case
+must be significant. Database/user provisioning is deliberately outside these
+migrations. The migration user needs DDL privileges; runtime writers should use
+a separate, restricted account. No credentials or clinical data are seeded.
+
+## Configuration
+
+All Spring Boot configuration can be overridden with environment variables or
+command-line arguments; no Java/XML edits or build profiles are needed to switch
+databases. The driver is inferred from the JDBC URL, and all three are packaged.
+
+| Environment variable | Default / purpose |
+| --- | --- |
+| `DB_URL` | `jdbc:h2:file:./data/openehr;DB_CLOSE_ON_EXIT=FALSE` |
+| `DB_USERNAME` | `sa` |
+| `DB_PASSWORD` | Empty (local H2 only) |
+| `DB_POOL_SIZE` | `2` |
+| `DB_CONNECTION_TIMEOUT` | `30000` milliseconds |
+| `LIQUIBASE_ENABLED` | `true`; setting false deliberately skips migrations |
+| `LIQUIBASE_CHANGE_LOG` | `classpath:db/changelog/db.changelog-master.xml` |
+| `LOG_LEVEL` | `INFO` |
+
+Standard overrides such as `SPRING_DATASOURCE_URL`,
+`SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD`,
+`SPRING_DATASOURCE_DRIVER_CLASS_NAME`, `SPRING_LIQUIBASE_CHANGE_LOG`,
+`SPRING_LIQUIBASE_DEFAULT_SCHEMA`, `SPRING_LIQUIBASE_LIQUIBASE_SCHEMA`,
+`SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE` and `LOGGING_LEVEL_ROOT` are also
+supported. A standard property override takes precedence over its short alias.
+For a non-default PostgreSQL schema, provision it and set both the JDBC
+`currentSchema` URL parameter and the Liquibase schema settings consistently.
+On Unix shells, use `export DB_URL='...'` instead of PowerShell's `$env:DB_URL`.
+Do not commit passwords or pass them on a shared machine's command line.
+
+## Implemented phases
+
+The master changelog explicitly includes 32 small XML files in dependency order.
+All five phases run by default; they are implementation boundaries, not runtime
+feature flags. Portable Liquibase XML defines tables, foreign keys, unique
+constraints and indexes. Small standard SQL CHECK constraints cover invariants
+not available in Liquibase Community's XML change types.
+
+| Priority / phase | Files | Relational models |
+| --- | --- | --- |
+| 1. Core clinical record | `000`-`006` | Archetype definitions, versioned template metadata, EHR, LOCATABLE, EHR_STATUS, COMPOSITION, EVENT_CONTEXT |
+| 2. Clinical content and values | `007`-`016` | SECTION; OBSERVATION, EVALUATION, INSTRUCTION, ACTION, ADMIN_ENTRY and integration GENERIC_ENTRY in a shared content table; HISTORY; POINT_EVENT / INTERVAL_EVENT; ITEM_TREE / ITEM_LIST / ITEM_TABLE / ITEM_SINGLE; CLUSTER; DATA_VALUE; ELEMENT; ACTIVITY; PARTICIPATION |
+| 3. Change control and navigation | `017`-`022` | CONTRIBUTION with audit, VERSIONED_OBJECT, ORIGINAL_VERSION / IMPORTED_VERSION, ATTESTATION, FOLDER and ordered item references, LINK |
+| 4. Demographics | `023`-`028` | PERSON / ORGANISATION / GROUP / AGENT / ROLE in PARTY, PARTY_IDENTITY, CONTACT, ADDRESS, PARTY_RELATIONSHIP, CAPABILITY |
+| 5. Exchange | `029`-`031` | EXTRACT, EXTRACT_CHAPTER / EXTRACT_ENTITY_CHAPTER, typed extract content including X_VERSIONED_OBJECT payloads |
+
+All application tables use the `oe_` prefix. Liquibase additionally maintains
+`DATABASECHANGELOG` and `DATABASECHANGELOGLOCK`. Every changeset has an explicit
+reverse-order rollback. Rollbacks **delete data** and are intended only for
+controlled recovery or disposable tests, not automatic production downgrade.
+DDL is not fully transactional on MySQL; back up before upgrading and investigate
+partial failures before retrying.
+
+## Mapping contract and boundaries
+
+This is a **hybrid relational storage foundation**, not a complete openEHR server
+or a fully normalized implementation of every RM attribute. It targets the
+[openEHR Reference Model 1.1.0](https://specifications.openehr.org/releases/RM/Release-1.1.0/).
+The [CKM](https://ckm.openehr.org/ckm/) catalogue supplies evolving archetypes and
+templates, not a finite list of RM tables. No CKM content is downloaded or copied.
+Store the selected ADL definitions and OPT definitions in the metadata tables;
+multiple archetypes share these generic clinical tables.
+
+* **Identity:** `id`, `ehr_id`, and `template_key` are application-assigned storage
+  keys (normally UUID strings, maximum 36 characters). `uid_value` and
+  `version_uid` retain RM identifiers separately. Historical snapshots have
+  distinct storage keys even when an RM identifier is repeated.
+* **Containment:** create an `oe_locatable` row and the corresponding subtype row
+  with the same `id`. Its `parent_id`, RM `attribute_name`, and zero-based
+  `ordinal` retain nested structure and ordering. `archetype_node_id`,
+  `archetype_path`, `name_value`, and optional coded `name_payload` preserve
+  archetype addressing. A structure such as observation `data` is a HISTORY
+  child; event `data` is an ITEM_STRUCTURE child; ELEMENT/CLUSTER items are
+  children of their containing structure. Observation `state`, history
+  `summary`, entry `protocol`, activity `description`, party `details`, and
+  relationship `details` use the same containment mechanism.
+  GENERIC_ENTRY inherits CONTENT_ITEM, not ENTRY: its row in the shared
+  `oe_entry` table does not require ENTRY's language, encoding or subject.
+* **Serialization:** payload columns contain complete openEHR canonical JSON
+  objects, except metadata definitions (`ADL`, `OPT_XML`, etc.) whose format is
+  explicit. CLOBs map to each database's large-text type, not a small VARCHAR.
+  `oe_locatable.rm_payload` can retain a complete subtree, including uncommon
+  types such as EHR_ACCESS and any attributes without dedicated columns.
+  Feeders, party proxies/references, audits, transitions, intervals, signatures,
+  merge ancestry and extract folder trees are retained in their enclosing
+  payloads rather than normalized into separate tables. Populating these
+  payloads is the writer's responsibility; the migrator does not serialize or
+  validate them.
+* **Values:** `oe_data_value.canonical_payload` is required and authoritative.
+  It can represent every RM DATA_VALUE family: text/coded text, boolean,
+  identifier, quantity/count/proportion, ordinal/scale, date/time/date-time/
+  duration, interval, state, URI/EHR URI, parsable data and multimedia (binary
+  content is base64 in canonical JSON). Optional columns are query projections,
+  not replacements for the full value, precision, terminology, mappings,
+  accuracy or reference ranges. `decimal(38,12)` projections cannot express all
+  RM real numbers; keep the exact original in the payload. The writer must keep
+  projections and payloads consistent in one transaction.
+* **Time:** RM dates, times, durations and intervals are lexical ISO 8601
+  values/payloads, retaining partial precision and offsets instead of converting
+  everything to SQL timestamps. Lexical ordering is **not** chronological across
+  offsets; temporal analytics need application-side normalization.
+* **History:** a VERSIONED_OBJECT groups immutable version snapshots. Each
+  version links its contribution, commit audit and optional local `data_id`.
+  The full original/imported version is retained in `canonical_payload`,
+  including imported original version data. `preceding_version_uid` is not a
+  local FK because predecessor versions may be absent from an import.
+  A deleted version may have no local data. Current EHR status/directory/content
+  must be resolved from version history, not by assuming one row per EHR.
+* **References:** external party references, folder items, links and extract
+  entities need not resolve locally. Demographic `target_party_id` and extract
+  `versioned_object_id` are optional local joins alongside the canonical
+  reference/payload. A clinical PARTY_SELF proxy is not a demographic PARTY row.
+
+The database enforces referential integrity, identifier uniqueness, nonnegative
+positions, subtype discriminators for closed unions, interval-event required
+fields, instruction/action required fields, participation ownership, and an
+ELEMENT's exclusive choice of value or null flavour. Deletes do not cascade.
+It does **not** enforce JSON/ADL syntax, archetype/template conformance,
+terminology validity, cross-row RM types/ownership/cardinalities, containment
+acyclicity, mandatory child structures, version immutability/tree correctness,
+latest-version selection, or agreement between duplicated owner fields and
+payloads. Writers must validate these rules with an openEHR RM/archetype
+validator and commit a complete graph atomically. ACL/consent enforcement, AQL,
+REST APIs, CKM synchronization and clinical terminology services are out of
+scope. Do not treat successful migrations alone as openEHR conformance.
+
+## Verification
+
+`mvn verify` uses a fresh temporary **H2 file** database (not H2 compatibility
+mode), starts the real Spring Boot runner, writes a clinical record and
+demographic/extract/version data, closes and reopens the database, checks
+idempotency and constraints, rolls all migrations back, then reapplies them.
+It also round-trips an archetype definition larger than 64 KiB.
+
+CI runs the same lifecycle on Windows/Linux H2, PostgreSQL 17 and MySQL 8.4.
+To run it against a real server yourself:
+
+```powershell
+$env:TEST_DB_URL = "jdbc:postgresql://localhost:5432/openehr_test"
+$env:TEST_DB_USERNAME = "openehr"
+$env:TEST_DB_PASSWORD = "<test-password>"
+mvn --batch-mode --no-transfer-progress verify
+```
+
+**Use an empty, dedicated disposable database. The test deliberately inserts
+fixtures and rolls back every application table, deleting all of its data.**
+`TEST_DB_*` variables are test-only and distinct from the runner's `DB_*`
+settings to avoid accidentally testing against the application's database.
