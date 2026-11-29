@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd">
+    <changeSet id="033-subtype-integrity" author="relational-openehr">
+        <addColumn tableName="oe_composition">
+            <column name="rm_type" type="varchar(64)" defaultValue="COMPOSITION"><constraints nullable="false"/></column>
+        </addColumn>
+        <addColumn tableName="oe_ehr_status">
+            <column name="rm_type" type="varchar(64)" defaultValue="EHR_STATUS"><constraints nullable="false"/></column>
+        </addColumn>
+        <sql>ALTER TABLE oe_composition ADD CONSTRAINT ck_composition_rm_type CHECK (rm_type = 'COMPOSITION')</sql>
+        <sql>ALTER TABLE oe_ehr_status ADD CONSTRAINT ck_status_rm_type CHECK (rm_type = 'EHR_STATUS')</sql>
+        <addForeignKeyConstraint baseTableName="oe_composition" baseColumnNames="id,rm_type"
+                                 referencedTableName="oe_locatable" referencedColumnNames="id,rm_type"
+                                 constraintName="fk_composition_type"/>
+        <addForeignKeyConstraint baseTableName="oe_ehr_status" baseColumnNames="id,rm_type"
+                                 referencedTableName="oe_locatable" referencedColumnNames="id,rm_type"
+                                 constraintName="fk_status_type"/>
+        <addForeignKeyConstraint baseTableName="oe_composition" baseColumnNames="id,ehr_id"
+                                 referencedTableName="oe_locatable" referencedColumnNames="id,ehr_id"
+                                 constraintName="fk_composition_ehr_owner"/>
+        <addForeignKeyConstraint baseTableName="oe_ehr_status" baseColumnNames="id,ehr_id"
+                                 referencedTableName="oe_locatable" referencedColumnNames="id,ehr_id"
+                                 constraintName="fk_status_ehr_owner"/>
+        <addForeignKeyConstraint baseTableName="oe_entry" baseColumnNames="id,entry_type"
+                                 referencedTableName="oe_locatable" referencedColumnNames="id,rm_type"
+                                 constraintName="fk_entry_rm_type"/>
+        <addForeignKeyConstraint baseTableName="oe_event" baseColumnNames="id,event_type"
+                                 referencedTableName="oe_locatable" referencedColumnNames="id,rm_type"
+                                 constraintName="fk_event_rm_type"/>
+        <addForeignKeyConstraint baseTableName="oe_item_structure" baseColumnNames="id,structure_type"
+                                 referencedTableName="oe_locatable" referencedColumnNames="id,rm_type"
+                                 constraintName="fk_structure_rm_type"/>
+        <addForeignKeyConstraint baseTableName="oe_party" baseColumnNames="id,party_type"
+                                 referencedTableName="oe_locatable" referencedColumnNames="id,rm_type"
+                                 constraintName="fk_party_rm_type"/>
+
+        <addUniqueConstraint tableName="oe_entry" columnNames="id,entry_type" constraintName="uq_entry_type"/>
+        <addUniqueConstraint tableName="oe_party" columnNames="id,party_type" constraintName="uq_party_type"/>
+        <addColumn tableName="oe_history">
+            <column name="owner_entry_type" type="varchar(32)" defaultValue="OBSERVATION"><constraints nullable="false"/></column>
+        </addColumn>
+        <addColumn tableName="oe_activity">
+            <column name="owner_entry_type" type="varchar(32)" defaultValue="INSTRUCTION"><constraints nullable="false"/></column>
+        </addColumn>
+        <addColumn tableName="oe_capability">
+            <column name="owner_party_type" type="varchar(32)" defaultValue="ROLE"><constraints nullable="false"/></column>
+        </addColumn>
+        <sql>ALTER TABLE oe_history ADD CONSTRAINT ck_history_owner_type CHECK (owner_entry_type = 'OBSERVATION')</sql>
+        <sql>ALTER TABLE oe_activity ADD CONSTRAINT ck_activity_owner_type CHECK (owner_entry_type = 'INSTRUCTION')</sql>
+        <sql>ALTER TABLE oe_capability ADD CONSTRAINT ck_capability_owner_type CHECK (owner_party_type = 'ROLE')</sql>
+        <addForeignKeyConstraint baseTableName="oe_history" baseColumnNames="entry_id,owner_entry_type"
+                                 referencedTableName="oe_entry" referencedColumnNames="id,entry_type"
+                                 constraintName="fk_history_observation"/>
+        <addForeignKeyConstraint baseTableName="oe_activity" baseColumnNames="instruction_id,owner_entry_type"
+                                 referencedTableName="oe_entry" referencedColumnNames="id,entry_type"
+                                 constraintName="fk_activity_instruction_type"/>
+        <addForeignKeyConstraint baseTableName="oe_capability" baseColumnNames="role_id,owner_party_type"
+                                 referencedTableName="oe_party" referencedColumnNames="id,party_type"
+                                 constraintName="fk_capability_role_type"/>
+        <rollback>
+            <dropForeignKeyConstraint baseTableName="oe_capability" constraintName="fk_capability_role_type"/>
+            <dropForeignKeyConstraint baseTableName="oe_activity" constraintName="fk_activity_instruction_type"/>
+            <dropForeignKeyConstraint baseTableName="oe_history" constraintName="fk_history_observation"/>
+            <sql dbms="h2,postgresql">
+                ALTER TABLE oe_capability DROP CONSTRAINT ck_capability_owner_type;
+                ALTER TABLE oe_activity DROP CONSTRAINT ck_activity_owner_type;
+                ALTER TABLE oe_history DROP CONSTRAINT ck_history_owner_type;
+            </sql>
+            <sql dbms="mysql">
+                ALTER TABLE oe_capability DROP CHECK ck_capability_owner_type;
+                ALTER TABLE oe_activity DROP CHECK ck_activity_owner_type;
+                ALTER TABLE oe_history DROP CHECK ck_history_owner_type;
+            </sql>
+            <dropColumn tableName="oe_capability" columnName="owner_party_type"/>
+            <dropColumn tableName="oe_activity" columnName="owner_entry_type"/>
+            <dropColumn tableName="oe_history" columnName="owner_entry_type"/>
+            <dropUniqueConstraint tableName="oe_party" constraintName="uq_party_type"/>
+            <dropUniqueConstraint tableName="oe_entry" constraintName="uq_entry_type"/>
+            <dropForeignKeyConstraint baseTableName="oe_party" constraintName="fk_party_rm_type"/>
+            <dropForeignKeyConstraint baseTableName="oe_item_structure" constraintName="fk_structure_rm_type"/>
+            <dropForeignKeyConstraint baseTableName="oe_event" constraintName="fk_event_rm_type"/>
+            <dropForeignKeyConstraint baseTableName="oe_entry" constraintName="fk_entry_rm_type"/>
+            <dropForeignKeyConstraint baseTableName="oe_ehr_status" constraintName="fk_status_ehr_owner"/>
+            <dropForeignKeyConstraint baseTableName="oe_composition" constraintName="fk_composition_ehr_owner"/>
+            <dropForeignKeyConstraint baseTableName="oe_ehr_status" constraintName="fk_status_type"/>
+            <dropForeignKeyConstraint baseTableName="oe_composition" constraintName="fk_composition_type"/>
+            <sql dbms="h2,postgresql">
+                ALTER TABLE oe_ehr_status DROP CONSTRAINT ck_status_rm_type;
+                ALTER TABLE oe_composition DROP CONSTRAINT ck_composition_rm_type;
+            </sql>
+            <sql dbms="mysql">
+                ALTER TABLE oe_ehr_status DROP CHECK ck_status_rm_type;
+                ALTER TABLE oe_composition DROP CHECK ck_composition_rm_type;
+            </sql>
+            <dropColumn tableName="oe_ehr_status" columnName="rm_type"/>
+            <dropColumn tableName="oe_composition" columnName="rm_type"/>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

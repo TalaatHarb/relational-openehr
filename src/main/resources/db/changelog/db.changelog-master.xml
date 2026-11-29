@@ -34,4 +34,7 @@
     <include file="phase-5-exchange/029-extract.xml" relativeToChangelogFile="true"/>
     <include file="phase-5-exchange/030-extract-chapter.xml" relativeToChangelogFile="true"/>
     <include file="phase-5-exchange/031-extract-content.xml" relativeToChangelogFile="true"/>
+    <include file="phase-6-integrity/032-containment-integrity.xml" relativeToChangelogFile="true"/>
+    <include file="phase-6-integrity/033-subtype-integrity.xml" relativeToChangelogFile="true"/>
+    <include file="phase-6-integrity/034-visit-indexes.xml" relativeToChangelogFile="true"/>
 </databaseChangeLog>

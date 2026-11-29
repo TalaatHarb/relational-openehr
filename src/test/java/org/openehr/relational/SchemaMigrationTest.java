@@ -6,6 +6,8 @@ import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.UUID;
 
 import liquibase.Contexts;
@@ -20,6 +22,7 @@ import org.springframework.boot.SpringApplication;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -38,18 +41,19 @@ class SchemaMigrationTest {
         migrate(url, username, password);
         String ehrId = UUID.randomUUID().toString();
         try (Connection connection = DriverManager.getConnection(url, username, password)) {
-            assertEquals(32, count(connection, "DATABASECHANGELOG"));
+            assertEquals(35, count(connection, "DATABASECHANGELOG"));
             connection.setAutoCommit(false);
             insertClinicalRecord(connection, ehrId);
             insertOptionalAndIntegrationContent(connection, ehrId);
             insertVersionAndExtract(connection, ehrId);
             insertDemographicRecord(connection);
+            insertTypedOwners(connection, ehrId);
             connection.commit();
         }
 
         migrate(url, username, password);
         try (Connection connection = DriverManager.getConnection(url, username, password)) {
-            assertEquals(32, count(connection, "DATABASECHANGELOG"));
+            assertEquals(35, count(connection, "DATABASECHANGELOG"));
             assertEquals(1, count(connection, "oe_ehr"));
             try (var statement = connection.createStatement();
                  var result = statement.executeQuery("SELECT definition FROM oe_archetype")) {
@@ -77,6 +81,8 @@ class SchemaMigrationTest {
                 }
             }
             assertInvalidWritesRejected(connection);
+            assertVisitQueries(connection, ehrId);
+            assertHardenedWritesRejected(connection);
         }
 
         try (Connection connection = DriverManager.getConnection(url, username, password);
@@ -84,7 +90,7 @@ class SchemaMigrationTest {
              var liquibase = new Liquibase("db/changelog/db.changelog-master.xml", resources,
                      DatabaseFactory.getInstance()
                              .findCorrectDatabaseImplementation(new JdbcConnection(connection)))) {
-            liquibase.rollback(32, new Contexts(), new LabelExpression());
+            liquibase.rollback(35, new Contexts(), new LabelExpression());
             assertEquals(0, count(connection, "DATABASECHANGELOG"));
             try (ResultSet tables = connection.getMetaData().getTables(
                     connection.getCatalog(), connection.getSchema(), "%", new String[]{"TABLE"})) {
@@ -96,8 +102,49 @@ class SchemaMigrationTest {
         }
         migrate(url, username, password);
         try (Connection connection = DriverManager.getConnection(url, username, password)) {
-            assertEquals(32, count(connection, "DATABASECHANGELOG"));
+            assertEquals(35, count(connection, "DATABASECHANGELOG"));
             assertEquals(0, count(connection, "oe_ehr"));
+        }
+    }
+
+    @Test
+    void upgradesPopulatedOriginalSchemaAndReversesOnlyTheNewMigrations() throws Exception {
+        String url = "jdbc:h2:file:" + directory.resolve("upgrade") + ";DB_CLOSE_ON_EXIT=FALSE";
+        String ehrId = UUID.randomUUID().toString();
+        try (Connection connection = DriverManager.getConnection(url, "sa", "");
+             var resources = new ClassLoaderResourceAccessor();
+             var liquibase = new Liquibase("db/changelog/db.changelog-master.xml", resources,
+                     DatabaseFactory.getInstance()
+                             .findCorrectDatabaseImplementation(new JdbcConnection(connection)))) {
+            liquibase.update(32, new Contexts(), new LabelExpression());
+            insertClinicalRecord(connection, ehrId);
+            insertOptionalAndIntegrationContent(connection, ehrId);
+            insertDemographicRecord(connection);
+            insertTypedOwners(connection, ehrId);
+            connection.commit();
+        }
+
+        migrate(url, "sa", "");
+        try (Connection connection = DriverManager.getConnection(url, "sa", "")) {
+            assertEquals(35, count(connection, "DATABASECHANGELOG"));
+            assertVisitQueries(connection, ehrId);
+            assertHardenedWritesRejected(connection);
+        }
+        try (Connection connection = DriverManager.getConnection(url, "sa", "");
+             var resources = new ClassLoaderResourceAccessor();
+             var liquibase = new Liquibase("db/changelog/db.changelog-master.xml", resources,
+                     DatabaseFactory.getInstance()
+                             .findCorrectDatabaseImplementation(new JdbcConnection(connection)))) {
+            liquibase.rollback(3, new Contexts(), new LabelExpression());
+            assertEquals(32, count(connection, "DATABASECHANGELOG"));
+            execute(connection, "UPDATE oe_entry SET entry_type = 'EVALUATION' WHERE id = 'observation'");
+            execute(connection, "UPDATE oe_entry SET entry_type = 'OBSERVATION' WHERE id = 'observation'");
+            assertVisitQueries(connection, ehrId);
+        }
+        migrate(url, "sa", "");
+        try (Connection connection = DriverManager.getConnection(url, "sa", "")) {
+            assertEquals(35, count(connection, "DATABASECHANGELOG"));
+            assertVisitQueries(connection, ehrId);
         }
     }
 
@@ -142,6 +189,11 @@ class SchemaMigrationTest {
                 (id, ehr_id, language, territory, category_code, category_value, composer)
                 VALUES ('composition', ?, 'en', 'GB', '433', 'event', '{"_type":"PARTY_IDENTIFIED","name":"Clinician"}')
                 """, ehrId);
+        execute(connection, """
+                INSERT INTO oe_event_context
+                (id, composition_id, start_time, location, setting_code, setting_value)
+                VALUES ('context', 'composition', '2026-01-01T10:00:00+02:00', 'Clinic', '238', 'other care')
+                """);
         locatable(connection, "observation", "composition", ehrId, "OBSERVATION", "content");
         execute(connection, """
                 INSERT INTO oe_entry (id, composition_id, entry_type, language, encoding, subject)
@@ -160,6 +212,7 @@ class SchemaMigrationTest {
         locatable(connection, "tree", "event", ehrId, "ITEM_TREE", "data");
         execute(connection, "INSERT INTO oe_item_structure (id, structure_type) VALUES ('tree', 'ITEM_TREE')");
         locatable(connection, "systolic", "tree", ehrId, "ELEMENT", "items");
+        execute(connection, "UPDATE oe_locatable SET archetype_node_id = 'at0004' WHERE id = 'systolic'");
         String payload = """
                 {"_type":"DV_QUANTITY","magnitude":120,"units":"mm[Hg]","precision":0}
                 """;
@@ -168,7 +221,7 @@ class SchemaMigrationTest {
                 VALUES ('quantity', 'DV_QUANTITY', ?, 120, 'mm[Hg]')
                 """, payload);
         execute(connection, "INSERT INTO oe_element (id, value_id) VALUES ('systolic', 'quantity')");
-        locatable(connection, "missing", "tree", ehrId, "ELEMENT", "items");
+        locatable(connection, "missing", "tree", ehrId, "ELEMENT", "items", 1);
         execute(connection, """
                 INSERT INTO oe_element (id, null_flavour_code, null_flavour_value)
                 VALUES ('missing', '253', 'unknown')
@@ -264,11 +317,16 @@ class SchemaMigrationTest {
 
     private void locatable(Connection connection, String id, String parent, String ehrId,
                            String type, String attribute) throws SQLException {
+        locatable(connection, id, parent, ehrId, type, attribute, 0);
+    }
+
+    private void locatable(Connection connection, String id, String parent, String ehrId,
+                           String type, String attribute, int ordinal) throws SQLException {
         execute(connection, """
                 INSERT INTO oe_locatable
-                (id, parent_id, ehr_id, rm_type, archetype_node_id, name_value, attribute_name)
-                VALUES (?, ?, ?, ?, 'at0000', ?, ?)
-                """, id, parent, ehrId, type, id, attribute);
+                (id, parent_id, ehr_id, rm_type, archetype_node_id, name_value, attribute_name, ordinal)
+                VALUES (?, ?, ?, ?, 'at0000', ?, ?, ?)
+                """, id, parent, ehrId, type, id, attribute, Integer.toString(ordinal));
     }
 
     private void execute(Connection connection, String sql, String... values) throws SQLException {
@@ -293,7 +351,7 @@ class SchemaMigrationTest {
     }
 
     private void insertOptionalAndIntegrationContent(Connection connection, String ehrId) throws SQLException {
-        locatable(connection, "generic", "composition", ehrId, "GENERIC_ENTRY", "content");
+        locatable(connection, "generic", "composition", ehrId, "GENERIC_ENTRY", "content", 1);
         execute(connection, """
                 INSERT INTO oe_entry (id, composition_id, entry_type)
                 VALUES ('generic', 'composition', 'GENERIC_ENTRY')
@@ -306,5 +364,145 @@ class SchemaMigrationTest {
                 INSERT INTO oe_participation (id, entry_id, performer, function_value)
                 VALUES ('participation', 'observation', '{}', '{}')
                 """);
+    }
+
+    private void insertTypedOwners(Connection connection, String ehrId) throws SQLException {
+        locatable(connection, "instruction", "composition", ehrId, "INSTRUCTION", "content", 2);
+        execute(connection, """
+                INSERT INTO oe_entry (id, composition_id, entry_type, language, encoding, subject, narrative)
+                VALUES ('instruction', 'composition', 'INSTRUCTION', 'en', 'UTF-8', '{}', '{"value":"Monitor"}')
+                """);
+        locatable(connection, "activity", "instruction", ehrId, "ACTIVITY", "activities");
+        execute(connection, """
+                INSERT INTO oe_activity (id, instruction_id, timing, action_archetype_id)
+                VALUES ('activity', 'instruction', '{}', 'openEHR-EHR-ACTION.test.v1')
+                """);
+        locatable(connection, "role", null, null, "ROLE", null);
+        execute(connection, """
+                INSERT INTO oe_party (id, party_type, type_value, performer_ref)
+                VALUES ('role', 'ROLE', '{"value":"Clinician"}', '{}')
+                """);
+        locatable(connection, "capability", "role", null, "CAPABILITY", "capabilities");
+        locatable(connection, "credentials", "capability", null, "ITEM_TREE", "credentials");
+        execute(connection, """
+                INSERT INTO oe_item_structure (id, structure_type) VALUES ('credentials', 'ITEM_TREE')
+                """);
+        execute(connection, """
+                INSERT INTO oe_capability (id, role_id, credentials_id)
+                VALUES ('capability', 'role', 'credentials')
+                """);
+    }
+
+    private void assertHardenedWritesRejected(Connection connection) throws SQLException {
+        execute(connection, """
+                INSERT INTO oe_ehr (ehr_id, uid_value, system_id, time_created)
+                VALUES ('other-ehr', 'other-ehr-uid', 'test-system', '2026-01-01T08:00:00Z')
+                """);
+        assertThrows(SQLException.class, () -> execute(connection,
+                "UPDATE oe_composition SET ehr_id = 'other-ehr' WHERE id = 'composition'"));
+        assertThrows(SQLException.class, () -> execute(connection,
+                "UPDATE oe_ehr_status SET ehr_id = 'other-ehr' WHERE id = 'status'"));
+        assertThrows(SQLException.class, () -> execute(connection,
+                "UPDATE oe_locatable SET ehr_id = 'other-ehr' WHERE id = 'systolic'"));
+        assertThrows(SQLException.class, () -> execute(connection,
+                "UPDATE oe_locatable SET parent_id = id WHERE id = 'systolic'"));
+        assertThrows(SQLException.class, () -> execute(connection,
+                "UPDATE oe_locatable SET attribute_name = NULL WHERE id = 'systolic'"));
+        assertThrows(SQLException.class, () -> execute(connection,
+                "UPDATE oe_locatable SET attribute_name = ' ' WHERE id = 'systolic'"));
+        assertThrows(SQLException.class, () -> execute(connection,
+                "UPDATE oe_locatable SET ordinal = 0 WHERE id = 'missing'"));
+        assertThrows(SQLException.class, () -> execute(connection,
+                "UPDATE oe_entry SET entry_type = 'EVALUATION' WHERE id = 'observation'"));
+        assertThrows(SQLException.class, () -> execute(connection, """
+                UPDATE oe_event SET event_type = 'INTERVAL_EVENT', width_value = 'PT1M', math_function = '{}'
+                WHERE id = 'event'
+                """));
+        assertThrows(SQLException.class, () -> execute(connection,
+                "UPDATE oe_item_structure SET structure_type = 'ITEM_LIST' WHERE id = 'tree'"));
+        assertThrows(SQLException.class, () -> execute(connection,
+                "UPDATE oe_party SET party_type = 'AGENT' WHERE id = 'person'"));
+        assertThrows(SQLException.class, () -> execute(connection,
+                "UPDATE oe_locatable SET rm_type = 'SECTION' WHERE id = 'composition'"));
+        assertThrows(SQLException.class, () -> execute(connection,
+                "UPDATE oe_composition SET rm_type = 'SECTION' WHERE id = 'composition'"));
+        assertThrows(SQLException.class, () -> execute(connection,
+                "UPDATE oe_history SET entry_id = 'instruction' WHERE id = 'history'"));
+        assertThrows(SQLException.class, () -> execute(connection,
+                "UPDATE oe_activity SET instruction_id = 'observation' WHERE id = 'activity'"));
+        assertThrows(SQLException.class, () -> execute(connection,
+                "UPDATE oe_activity SET owner_entry_type = 'OBSERVATION' WHERE id = 'activity'"));
+        assertThrows(SQLException.class, () -> execute(connection,
+                "UPDATE oe_capability SET role_id = 'person' WHERE id = 'capability'"));
+    }
+
+    private void assertVisitQueries(Connection connection, String ehrId) throws SQLException {
+        try (PreparedStatement query = connection.prepareStatement("""
+                SELECT c.id, x.location FROM oe_composition c
+                LEFT JOIN oe_event_context x ON x.composition_id = c.id
+                WHERE c.ehr_id = ? AND c.category_code = '433'
+                """)) {
+            query.setString(1, ehrId);
+            try (ResultSet result = query.executeQuery()) {
+                assertTrue(result.next());
+                assertEquals("composition", result.getString(1));
+                assertEquals("Clinic", result.getString(2));
+                assertTrue(!result.next());
+            }
+        }
+        try (PreparedStatement query = connection.prepareStatement("""
+                SELECT id FROM oe_locatable WHERE ehr_id = ? AND archetype_id = ?
+                """)) {
+            query.setString(1, ehrId);
+            query.setString(2, "openEHR-EHR-COMPOSITION.test.v1");
+            try (ResultSet result = query.executeQuery()) {
+                assertTrue(result.next());
+                assertEquals("composition", result.getString(1));
+                assertTrue(!result.next());
+            }
+        }
+        try (var statement = connection.createStatement();
+             var result = statement.executeQuery("""
+                     SELECT e.id FROM oe_entry e
+                     JOIN oe_locatable n ON n.id = e.id
+                     WHERE e.composition_id = 'composition'
+                     AND e.entry_type IN ('OBSERVATION', 'EVALUATION', 'INSTRUCTION', 'ACTION')
+                     """)) {
+            var entries = new HashSet<String>();
+            while (result.next()) {
+                entries.add(result.getString(1));
+            }
+            assertEquals(Set.of("observation", "instruction"), entries);
+        }
+        try (var statement = connection.createStatement();
+             var result = statement.executeQuery("""
+                     SELECT n.id, e.null_flavour_code, v.canonical_payload FROM oe_locatable n
+                     LEFT JOIN oe_element e ON e.id = n.id
+                     LEFT JOIN oe_data_value v ON v.id = e.value_id
+                     WHERE n.parent_id = 'tree' AND n.attribute_name = 'items' ORDER BY n.ordinal
+                     """)) {
+            assertTrue(result.next());
+            assertEquals("systolic", result.getString(1));
+            assertNull(result.getString(2));
+            assertTrue(result.getString(3).contains("DV_QUANTITY"));
+            assertTrue(result.next());
+            assertEquals("missing", result.getString(1));
+            assertEquals("253", result.getString(2));
+            assertNull(result.getString(3));
+            assertTrue(!result.next());
+        }
+        try (var statement = connection.createStatement();
+             var result = statement.executeQuery("""
+                     SELECT n.id, v.magnitude, v.units FROM oe_locatable n
+                     JOIN oe_element e ON e.id = n.id
+                     JOIN oe_data_value v ON v.id = e.value_id
+                     WHERE n.parent_id = 'tree' AND n.archetype_node_id = 'at0004'
+                     """)) {
+            assertTrue(result.next());
+            assertEquals("systolic", result.getString(1));
+            assertEquals(120, result.getBigDecimal(2).intValueExact());
+            assertEquals("mm[Hg]", result.getString(3));
+            assertTrue(!result.next());
+        }
     }
 }

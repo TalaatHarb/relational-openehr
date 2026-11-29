@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd">
+    <changeSet id="032-containment-integrity" author="relational-openehr">
+        <addUniqueConstraint tableName="oe_locatable" columnNames="id,rm_type" constraintName="uq_locatable_type"/>
+        <addUniqueConstraint tableName="oe_locatable" columnNames="id,ehr_id" constraintName="uq_locatable_ehr"/>
+        <addForeignKeyConstraint baseTableName="oe_locatable" baseColumnNames="parent_id,ehr_id"
+                                 referencedTableName="oe_locatable" referencedColumnNames="id,ehr_id"
+                                 constraintName="fk_locatable_parent_ehr"/>
+        <sql>ALTER TABLE oe_locatable ADD CONSTRAINT ck_locatable_not_self CHECK (parent_id IS NULL OR parent_id &lt;&gt; id)</sql>
+        <sql>ALTER TABLE oe_locatable ADD CONSTRAINT ck_locatable_attribute CHECK (parent_id IS NULL OR (attribute_name IS NOT NULL AND CHAR_LENGTH(TRIM(attribute_name)) &gt; 0))</sql>
+        <addUniqueConstraint tableName="oe_locatable" columnNames="parent_id,attribute_name,ordinal"
+                             constraintName="uq_locatable_position"/>
+        <rollback>
+            <dropUniqueConstraint tableName="oe_locatable" constraintName="uq_locatable_position"/>
+            <sql dbms="h2,postgresql">ALTER TABLE oe_locatable DROP CONSTRAINT ck_locatable_attribute</sql>
+            <sql dbms="mysql">ALTER TABLE oe_locatable DROP CHECK ck_locatable_attribute</sql>
+            <sql dbms="h2,postgresql">ALTER TABLE oe_locatable DROP CONSTRAINT ck_locatable_not_self</sql>
+            <sql dbms="mysql">ALTER TABLE oe_locatable DROP CHECK ck_locatable_not_self</sql>
+            <dropForeignKeyConstraint baseTableName="oe_locatable" constraintName="fk_locatable_parent_ehr"/>
+            <dropUniqueConstraint tableName="oe_locatable" constraintName="uq_locatable_ehr"/>
+            <dropUniqueConstraint tableName="oe_locatable" constraintName="uq_locatable_type"/>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd">
+    <changeSet id="034-visit-indexes" author="relational-openehr">
+        <createIndex tableName="oe_composition" indexName="ix_composition_ehr_category">
+            <column name="ehr_id"/>
+            <column name="category_code"/>
+        </createIndex>
+        <createIndex tableName="oe_locatable" indexName="ix_locatable_ehr_archetype">
+            <column name="ehr_id"/>
+            <column name="archetype_id"/>
+        </createIndex>
+        <createIndex tableName="oe_locatable" indexName="ix_locatable_parent_node">
+            <column name="parent_id"/>
+            <column name="archetype_node_id"/>
+        </createIndex>
+        <rollback>
+            <dropIndex tableName="oe_locatable" indexName="ix_locatable_parent_node"/>
+            <dropIndex tableName="oe_locatable" indexName="ix_locatable_ehr_archetype"/>
+            <dropIndex tableName="oe_composition" indexName="ix_composition_ehr_category"/>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

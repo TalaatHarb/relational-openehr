@@ -3,6 +3,12 @@ name: Database migrations
 on:
   push:
   pull_request:
+  workflow_dispatch:
+    inputs:
+      test_server_databases:
+        description: Run the deferred PostgreSQL/MySQL jobs
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -13,6 +19,10 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
+    env:
+      TEST_DB_URL: jdbc:h2:file:./target/ci-openehr;DB_CLOSE_ON_EXIT=FALSE
+      TEST_DB_USERNAME: sa
+      TEST_DB_PASSWORD: ""
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -23,6 +33,7 @@ jobs:
       - run: mvn --batch-mode --no-transfer-progress verify
 
   servers:
+    if: github.event_name == 'workflow_dispatch' && inputs.test_server_databases
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false

@@ -74,9 +74,10 @@ Do not commit passwords or pass them on a shared machine's command line.
 
 ## Implemented phases
 
-The master changelog explicitly includes 32 small XML files in dependency order.
-All five phases run by default; they are implementation boundaries, not runtime
-feature flags. Portable Liquibase XML defines tables, foreign keys, unique
+The master changelog explicitly includes 35 XML files in dependency order.
+The five model phases and subsequent integrity/query hardening run by default;
+they are implementation boundaries, not runtime feature flags. Portable
+Liquibase XML defines tables, foreign keys, unique
 constraints and indexes. Small standard SQL CHECK constraints cover invariants
 not available in Liquibase Community's XML change types.
 
@@ -87,6 +88,12 @@ not available in Liquibase Community's XML change types.
 | 3. Change control and navigation | `017`-`022` | CONTRIBUTION with audit, VERSIONED_OBJECT, ORIGINAL_VERSION / IMPORTED_VERSION, ATTESTATION, FOLDER and ordered item references, LINK |
 | 4. Demographics | `023`-`028` | PERSON / ORGANISATION / GROUP / AGENT / ROLE in PARTY, PARTY_IDENTITY, CONTACT, ADDRESS, PARTY_RELATIONSHIP, CAPABILITY |
 | 5. Exchange | `029`-`031` | EXTRACT, EXTRACT_CHAPTER / EXTRACT_ENTITY_CHAPTER, typed extract content including X_VERSIONED_OBJECT payloads |
+| 6. Integrity and visit queries | `032`-`034` | Containment positions, selected cross-row EHR/type/owner constraints, patient/archetype/category and parent/node indexes |
+
+See the [RM coverage inventory](docs/rm-coverage.md) for the implemented
+**relational / payload-only / derived / unsupported** mapping, integrity limits
+and upgrade guidance. The [patient-visit query guide](docs/patient-visit-queries.md)
+shows supported access patterns and their indexes.
 
 All application tables use the `oe_` prefix. Liquibase additionally maintains
 `DATABASECHANGELOG` and `DATABASECHANGELOGLOCK`. Every changeset has an explicit
@@ -158,15 +165,24 @@ multiple archetypes share these generic clinical tables.
 The database enforces referential integrity, identifier uniqueness, nonnegative
 positions, subtype discriminators for closed unions, interval-event required
 fields, instruction/action required fields, participation ownership, and an
-ELEMENT's exclusive choice of value or null flavour. Deletes do not cascade.
+ELEMENT's exclusive choice of value or null flavour. New migrations also reject
+direct self-parenting, blank child attributes, duplicate sibling positions,
+selected EHR/type mismatches and invalid HISTORY/ACTIVITY/CAPABILITY owner types.
+Non-null child EHR ownership must match its parent. Deletes do not cascade.
 It does **not** enforce JSON/ADL syntax, archetype/template conformance,
-terminology validity, cross-row RM types/ownership/cardinalities, containment
-acyclicity, mandatory child structures, version immutability/tree correctness,
+terminology validity, all cross-row RM types/ownership/cardinalities, general
+containment acyclicity, mandatory child structures, version immutability/tree correctness,
 latest-version selection, or agreement between duplicated owner fields and
 payloads. Writers must validate these rules with an openEHR RM/archetype
 validator and commit a complete graph atomically. ACL/consent enforcement, AQL,
 REST APIs, CKM synchronization and clinical terminology services are out of
 scope. Do not treat successful migrations alone as openEHR conformance.
+
+On existing databases, `032`-`034` validate stored data without changing the
+original changesets. Fix incompatible ownership/types or sibling ordinals
+before upgrading; migrations do not silently repair them. Writers must supply
+distinct ordinals within each parent/attribute collection. See the coverage
+inventory for SQL null semantics and the new constraints' exact scope.
 
 ## Verification
 
@@ -175,9 +191,14 @@ mode), starts the real Spring Boot runner, writes a clinical record and
 demographic/extract/version data, closes and reopens the database, checks
 idempotency and constraints, rolls all migrations back, then reapplies them.
 It also round-trips an archetype definition larger than 64 KiB.
+Additional cases exercise visit queries, the new integrity rules and upgrading
+a populated original 32-change schema, rolling back only the three new
+migrations, then reapplying them without losing the original data.
 
-CI runs the same lifecycle on Windows/Linux H2, PostgreSQL 17 and MySQL 8.4.
-To run it against a real server yourself:
+Push/PR CI runs H2 file databases on Windows and Linux. PostgreSQL/MySQL jobs
+are deferred by default; they can be explicitly enabled through the workflow's
+manual `test_server_databases` input. Those server databases remain unverified
+in this implementation session. To opt into a real-server run yourself:
 
 ```powershell
 $env:TEST_DB_URL = "jdbc:postgresql://localhost:5432/openehr_test"
