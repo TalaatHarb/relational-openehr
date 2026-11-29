@@ -9,7 +9,7 @@
         <version>4.0.10</version>
         <relativePath/>
     </parent>
-    <groupId>org.openehr.relational</groupId>
+    <groupId>net.talaatharb.openehr</groupId>
     <artifactId>relational-openehr</artifactId>
     <version>0.1.0-SNAPSHOT</version>
     <name>relational-openehr</name>

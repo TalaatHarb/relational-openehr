@@ -195,6 +195,15 @@ Additional cases exercise visit queries, the new integrity rules and upgrading
 a populated original 32-change schema, rolling back only the three new
 migrations, then reapplying them without losing the original data.
 
+`PatientVisitScenarioTest` exercises chronic care, routine checkup and pregnancy
+follow-up on independently migrated H2 file databases. Each scenario reviews
+prior diagnoses and measurement trends, records new OBSERVATIONs and a
+clinician-entered EVALUATION/diagnosis, and reads the committed chart back.
+Multiple-patient fixtures check isolation, event-time cutoffs, exclusion of
+superseded snapshots and visibility across concurrent sessions. See
+[executable visit scenarios](docs/patient-visit-queries.md#executable-visit-scenarios)
+for the fixtures and limits of these guarantees.
+
 Push/PR CI runs H2 file databases on Windows and Linux. PostgreSQL/MySQL jobs
 are deferred by default; they can be explicitly enabled through the workflow's
 manual `test_server_databases` input. Those server databases remain unverified

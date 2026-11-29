@@ -131,3 +131,48 @@ combining measurements.
   exercise the queries and ordering; realistic volume, `EXPLAIN` plans and
   workload measurements are still needed before tuning or setting latency
   expectations.
+
+## Executable visit scenarios
+
+`src/test/java/net/talaatharb/openehr/PatientVisitScenarioTest.java` runs actual
+prepared SQL queries against H2 **file** databases created by the complete
+Spring Boot/Liquibase migration runner. It does not mock a database or create
+an alternative test schema. These tests always use temporary H2 databases,
+independently of the optional server-test environment variables.
+
+| Patient | History reviewed | New observations | Recorded evaluation/diagnosis |
+| --- | --- | --- | --- |
+| Chronic care | Two earlier visits with diabetes/hypertension assessments and blood-pressure/HbA1c trends | Systolic blood pressure and HbA1c | Clinician-entered type 2 diabetes assessment |
+| Routine checkup | Earlier respiratory-illness and routine-examination assessments, blood pressure and pulse | Systolic blood pressure and pulse | Routine health examination |
+| Pregnancy follow-up | Earlier antenatal assessments at 12 and 20 weeks, maternal pressure and fetal heart-rate trends | Blood pressure, gestational age at 28 weeks and fetal heart rate | Pregnancy follow-up assessment |
+
+Each test seeds **all three patients in the same database**, using the same
+measurement archetypes and node IDs where applicable. It then:
+
+1. Resolves the selected patient's public EHR UID to its separate storage key.
+2. Queries history with a clinical-event-time cutoff and verifies exact prior
+   diagnoses, assessment notes, values, units and canonical value payloads.
+3. Excludes an explicitly superseded snapshot of the first visit, using a
+   correlated `NOT EXISTS` successor query within each versioned object.
+4. Stores a new composition/context, observation histories/events/values,
+   diagnosis EVALUATION with coded diagnosis and narrative assessment, and a
+   contribution/version in one transaction.
+5. Reads the new chart within that transaction while a separate connection
+   still sees only committed history at the same event-time cutoff.
+6. Commits, closes and reopens the database connection, verifies the complete
+   updated chart and entry types, and confirms the other patients are unchanged.
+
+These are synthetic **storage/workflow fixtures**, not diagnostic algorithms or
+clinical recommendations. Diagnosis codes use the explicitly local `local.test`
+terminology; archetype/template definitions and version/audit payloads are
+minimal test fixtures, not CKM content or RM conformance examples. Measurement
+and coded-diagnosis payloads, their projections and the assessment text are
+checked after reading the chart back.
+
+All fixture times are complete UTC instants, making the demonstrated lexical
+event-time comparisons valid. They do not prove mixed-offset/partial-date
+chronological querying. The history query selects complete leaves from the
+fixtures' linear version chains, not arbitrary branches, merge histories or
+historical "as-known-at-the-time" versions. External patient identity matching
+(such as MRN lookup), authorization, terminology validation, clinical reasoning
+and a general current-version resolver remain outside these tests' guarantees.

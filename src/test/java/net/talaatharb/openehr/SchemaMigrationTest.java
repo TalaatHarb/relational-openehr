@@ -1,4 +1,4 @@
-package org.openehr.relational;
+package net.talaatharb.openehr;
 
 import java.nio.file.Path;
 import java.sql.Connection;
