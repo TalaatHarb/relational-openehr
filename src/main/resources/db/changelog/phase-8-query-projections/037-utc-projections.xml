@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd">
+    <changeSet id="037-utc-projections" author="relational-openehr">
+        <customChange class="net.talaatharb.openehr.migration.OwnershipGuards"><param name="revert" value="true"/></customChange>
+        <addColumn tableName="oe_event_context">
+            <column name="start_time_utc" type="datetime(6)"/><column name="start_time_status" type="varchar(24)"/>
+            <column name="end_time_utc" type="datetime(6)"/><column name="end_time_status" type="varchar(24)"/>
+        </addColumn>
+        <addColumn tableName="oe_event"><column name="event_time_utc" type="datetime(6)"/><column name="event_time_status" type="varchar(24)"/></addColumn>
+        <addColumn tableName="oe_history"><column name="origin_utc" type="datetime(6)"/><column name="origin_time_status" type="varchar(24)"/></addColumn>
+        <addColumn tableName="oe_entry"><column name="action_time_utc" type="datetime(6)"/><column name="action_time_status" type="varchar(24)"/></addColumn>
+        <addColumn tableName="oe_data_value"><column name="temporal_utc" type="datetime(6)"/><column name="temporal_time_status" type="varchar(24)"/></addColumn>
+        <customChange class="net.talaatharb.openehr.migration.TemporalProjections"/>
+        <customChange class="net.talaatharb.openehr.migration.OwnershipGuards"/>
+        <createIndex tableName="oe_event_context" indexName="ix_context_start_utc"><column name="start_time_utc"/><column name="composition_id"/></createIndex>
+        <createIndex tableName="oe_event" indexName="ix_event_history_utc"><column name="history_id"/><column name="event_time_utc"/></createIndex>
+        <createIndex tableName="oe_entry" indexName="ix_action_visit_utc"><column name="composition_id"/><column name="entry_type"/><column name="action_time_utc"/></createIndex>
+        <createIndex tableName="oe_data_value" indexName="ix_value_temporal_utc"><column name="rm_type"/><column name="temporal_utc"/></createIndex>
+        <rollback>
+            <customChange class="net.talaatharb.openehr.migration.OwnershipGuards"><param name="revert" value="true"/></customChange>
+            <dropIndex tableName="oe_event_context" indexName="ix_context_start_utc"/>
+            <dropIndex tableName="oe_event" indexName="ix_event_history_utc"/>
+            <dropIndex tableName="oe_entry" indexName="ix_action_visit_utc"/>
+            <dropIndex tableName="oe_data_value" indexName="ix_value_temporal_utc"/>
+            <dropColumn tableName="oe_event_context" columnName="start_time_utc"/><dropColumn tableName="oe_event_context" columnName="start_time_status"/>
+            <dropColumn tableName="oe_event_context" columnName="end_time_utc"/><dropColumn tableName="oe_event_context" columnName="end_time_status"/>
+            <dropColumn tableName="oe_event" columnName="event_time_utc"/><dropColumn tableName="oe_event" columnName="event_time_status"/>
+            <dropColumn tableName="oe_history" columnName="origin_utc"/><dropColumn tableName="oe_history" columnName="origin_time_status"/>
+            <dropColumn tableName="oe_entry" columnName="action_time_utc"/><dropColumn tableName="oe_entry" columnName="action_time_status"/>
+            <dropColumn tableName="oe_data_value" columnName="temporal_utc"/><dropColumn tableName="oe_data_value" columnName="temporal_time_status"/>
+            <customChange class="net.talaatharb.openehr.migration.OwnershipGuards"/>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

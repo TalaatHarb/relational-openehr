@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd">
+    <changeSet id="038-action-instruction" author="relational-openehr">
+        <addUniqueConstraint tableName="oe_activity" columnNames="id,instruction_id" constraintName="uq_activity_instruction"/>
+        <createTable tableName="oe_action_instruction">
+            <column name="id" type="varchar(36)"><constraints primaryKey="true" nullable="false"/></column>
+            <column name="instruction_id" type="varchar(36)"><constraints nullable="false"/></column>
+            <column name="activity_id" type="varchar(36)"><constraints nullable="false"/></column>
+            <column name="ehr_id" type="varchar(36)"><constraints nullable="false"/></column>
+            <column name="state_code" type="varchar(64)"><constraints nullable="false"/></column>
+            <column name="action_type" type="varchar(32)" defaultValue="ACTION"><constraints nullable="false"/></column>
+            <column name="instruction_type" type="varchar(32)" defaultValue="INSTRUCTION"><constraints nullable="false"/></column>
+        </createTable>
+        <sql>ALTER TABLE oe_action_instruction ADD CONSTRAINT ck_care_types CHECK (action_type='ACTION' AND instruction_type='INSTRUCTION')</sql>
+        <addForeignKeyConstraint baseTableName="oe_action_instruction" baseColumnNames="id,action_type"
+                                 referencedTableName="oe_entry" referencedColumnNames="id,entry_type" constraintName="fk_care_action_type"/>
+        <addForeignKeyConstraint baseTableName="oe_action_instruction" baseColumnNames="instruction_id,instruction_type"
+                                 referencedTableName="oe_entry" referencedColumnNames="id,entry_type" constraintName="fk_care_instruction_type"/>
+        <addForeignKeyConstraint baseTableName="oe_action_instruction" baseColumnNames="activity_id,instruction_id"
+                                 referencedTableName="oe_activity" referencedColumnNames="id,instruction_id" constraintName="fk_care_activity"/>
+        <addForeignKeyConstraint baseTableName="oe_action_instruction" baseColumnNames="id,ehr_id"
+                                 referencedTableName="oe_locatable" referencedColumnNames="id,ehr_id" constraintName="fk_care_action_ehr"/>
+        <addForeignKeyConstraint baseTableName="oe_action_instruction" baseColumnNames="instruction_id,ehr_id"
+                                 referencedTableName="oe_locatable" referencedColumnNames="id,ehr_id" constraintName="fk_care_instruction_ehr"/>
+        <createIndex tableName="oe_action_instruction" indexName="ix_care_activity"><column name="activity_id"/><column name="id"/></createIndex>
+        <createIndex tableName="oe_action_instruction" indexName="ix_care_patient_state"><column name="ehr_id"/><column name="state_code"/></createIndex>
+        <customChange class="net.talaatharb.openehr.migration.OwnershipGuards"><param name="phase" value="care"/></customChange>
+        <createView viewName="oe_care_order_status">
+            SELECT i.id AS instruction_id, a.id AS activity_id, c.ehr_id, c.id AS composition_id,
+                   COALESCE(last_action.state_code,'524') AS state_code,
+                   last_action.action_id, last_action.action_time_utc
+            FROM oe_entry i JOIN oe_activity a ON a.instruction_id=i.id
+            JOIN oe_current_composition c ON c.id=i.composition_id
+            LEFT JOIN (
+                SELECT r.activity_id, r.id AS action_id, r.state_code, e.action_time_utc,
+                       ROW_NUMBER() OVER (PARTITION BY r.activity_id ORDER BY e.action_time_utc DESC,r.id DESC) AS position_number
+                FROM oe_action_instruction r JOIN oe_entry e ON e.id=r.id
+                JOIN oe_locatable n ON n.id=e.id JOIN oe_current_composition current_action ON current_action.id=n.root_id
+            ) last_action ON last_action.activity_id=a.id AND last_action.position_number=1
+            WHERE i.entry_type='INSTRUCTION'
+        </createView>
+        <rollback>
+            <dropView viewName="oe_care_order_status"/>
+            <customChange class="net.talaatharb.openehr.migration.OwnershipGuards">
+                <param name="phase" value="care"/><param name="revert" value="true"/>
+            </customChange>
+            <dropTable tableName="oe_action_instruction"/>
+            <dropUniqueConstraint tableName="oe_activity" constraintName="uq_activity_instruction"/>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

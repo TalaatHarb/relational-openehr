@@ -74,12 +74,16 @@ Do not commit passwords or pass them on a shared machine's command line.
 
 ## Implemented phases
 
-The master changelog explicitly includes 35 XML files in dependency order.
+The master changelog explicitly includes 39 XML files in dependency order.
 The five model phases and subsequent integrity/query hardening run by default;
 they are implementation boundaries, not runtime feature flags. Portable
 Liquibase XML defines tables, foreign keys, unique
 constraints and indexes. Small standard SQL CHECK constraints cover invariants
 not available in Liquibase Community's XML change types.
+Ownership, snapshot sealing and UTC maintenance use Java Liquibase changes
+and row triggers: Java for embedded H2, generated SQL for PostgreSQL/MySQL.
+Keep this application's migration classes on the classpath of H2 writers.
+The migration account also needs trigger/function creation privileges.
 
 | Priority / phase | Files | Relational models |
 | --- | --- | --- |
@@ -89,6 +93,13 @@ not available in Liquibase Community's XML change types.
 | 4. Demographics | `023`-`028` | PERSON / ORGANISATION / GROUP / AGENT / ROLE in PARTY, PARTY_IDENTITY, CONTACT, ADDRESS, PARTY_RELATIONSHIP, CAPABILITY |
 | 5. Exchange | `029`-`031` | EXTRACT, EXTRACT_CHAPTER / EXTRACT_ENTITY_CHAPTER, typed extract content including X_VERSIONED_OBJECT payloads |
 | 6. Integrity and visit queries | `032`-`034` | Containment positions, selected cross-row EHR/type/owner constraints, patient/archetype/category and parent/node indexes |
+| 7. Ownership and linear history | `035`-`036` | Maintained containment roots, fixed subtype/owner guards, immutable snapshots, concurrent successor protection, deletion tombstones and current-version views |
+| 8. Chronological projections | `037` | Maintained UTC timestamps and explicit precision/status fields for context, history, event, action and DV_DATE_TIME values; query indexes |
+| 9. Care-order workflows | `038` | Same-patient ACTION/INSTRUCTION/ACTIVITY links and a version-aware order-status view |
+
+Original ADL 2 observation/evaluation fixtures and generated OPT2 templates
+are validated with test-scoped [Archie 4.1.0](https://github.com/openEHR/archie)
+(Apache-2.0). They are not copied CKM artifacts or clinical recommendations.
 
 See the [RM coverage inventory](docs/rm-coverage.md) for the implemented
 **relational / payload-only / derived / unsupported** mapping, integrity limits
@@ -127,6 +138,8 @@ multiple archetypes share these generic clinical tables.
   relationship `details` use the same containment mechanism.
   GENERIC_ENTRY inherits CONTENT_ITEM, not ENTRY: its row in the shared
   `oe_entry` table does not require ENTRY's language, encoding or subject.
+  `root_id` is database-maintained; omit it on INSERT. EHR ownership and RM
+  type cannot change. Only unsealed leaf nodes can be reparented.
 * **Serialization:** payload columns contain complete openEHR canonical JSON
   objects, except metadata definitions (`ADL`, `OPT_XML`, etc.) whose format is
   explicit. CLOBs map to each database's large-text type, not a small VARCHAR.
@@ -146,17 +159,25 @@ multiple archetypes share these generic clinical tables.
   accuracy or reference ranges. `decimal(38,12)` projections cannot express all
   RM real numbers; keep the exact original in the payload. The writer must keep
   projections and payloads consistent in one transaction.
-* **Time:** RM dates, times, durations and intervals are lexical ISO 8601
-  values/payloads, retaining partial precision and offsets instead of converting
-  everything to SQL timestamps. Lexical ordering is **not** chronological across
-  offsets; temporal analytics need application-side normalization.
+* **Time:** lexical ISO 8601 values/payloads retain original offsets and precision.
+  Triggers maintain timezone-naive UTC `datetime(6)` projections for supported,
+  complete offset-bearing date-times. Partial, unzoned, sub-microsecond and
+  unsupported-format values have null UTC projections and explicit statuses;
+  no timezone or precision is invented. Bind UTC `LocalDateTime` parameters,
+  not session-local timestamps. See the query guide for the exact policy.
 * **History:** a VERSIONED_OBJECT groups immutable version snapshots. Each
-  version links its contribution, commit audit and optional local `data_id`.
+  version links its contribution, commit audit and local root `data_id`.
   The full original/imported version is retained in `canonical_payload`,
-  including imported original version data. `preceding_version_uid` is not a
-  local FK because predecessor versions may be absent from an import.
-  A deleted version may have no local data. Current EHR status/directory/content
-  must be resolved from version history, not by assuming one row per EHR.
+  including imported original version data. Local histories must be complete,
+  linear `objectUID::creatingSystem::revision` chains starting at 1.
+  Insert the version **last**, after the entire graph, in the same transaction:
+  it seals the graph immediately. Corrections use new snapshots and the current
+  predecessor UID; stale competing successors are rejected. Lifecycle `523`
+  requires a data-free tombstone; `532`/`553` require data. Deleted objects cannot
+  be restored. `oe_version_head` includes deleted/incomplete heads;
+  `oe_current_version` and `oe_current_composition` expose only complete live
+  heads, never falling back to an older complete version. Branches, merges and
+  incomplete imported predecessor chains are unsupported.
 * **References:** external party references, folder items, links and extract
   entities need not resolve locally. Demographic `target_party_id` and extract
   `versioned_object_id` are optional local joins alongside the canonical
@@ -167,20 +188,25 @@ positions, subtype discriminators for closed unions, interval-event required
 fields, instruction/action required fields, participation ownership, and an
 ELEMENT's exclusive choice of value or null flavour. New migrations also reject
 direct self-parenting, blank child attributes, duplicate sibling positions,
-selected EHR/type mismatches and invalid HISTORY/ACTIVITY/CAPABILITY owner types.
-Non-null child EHR ownership must match its parent. Deletes do not cascade.
+EHR/type/owner mismatches, including null-EHR containment bypasses. Entry/section
+owners must be their actual containment root. Version data, contribution and
+versioned object must share EHR ownership. Committed graphs, referenced versioned
+object/contribution metadata, versions and existing attestations are immutable;
+new attestations remain allowed. Deletes do not cascade.
 It does **not** enforce JSON/ADL syntax, archetype/template conformance,
-terminology validity, all cross-row RM types/ownership/cardinalities, general
-containment acyclicity, mandatory child structures, version immutability/tree correctness,
-latest-version selection, or agreement between duplicated owner fields and
-payloads. Writers must validate these rules with an openEHR RM/archetype
+terminology validity, every RM parent/attribute combination, mandatory subtype
+rows/child structures/cardinalities, transition legality, or agreement between
+canonical payloads and writer-supplied projections. Writers must validate these rules with an openEHR RM/archetype
 validator and commit a complete graph atomically. ACL/consent enforcement, AQL,
 REST APIs, CKM synchronization and clinical terminology services are out of
 scope. Do not treat successful migrations alone as openEHR conformance.
 
-On existing databases, `032`-`034` validate stored data without changing the
+On existing databases, `032`-`038` validate/backfill stored data without changing the
 original changesets. Fix incompatible ownership/types or sibling ordinals
-before upgrading; migrations do not silently repair them. Writers must supply
+and incomplete/branched version histories before upgrading; migrations do not
+silently repair them. Stop writers during migration, especially while triggers
+are replaced. H2/MySQL DDL is not fully transactional: back up and inspect any
+partial failure before retrying. Writers must supply
 distinct ordinals within each parent/attribute collection. See the coverage
 inventory for SQL null semantics and the new constraints' exact scope.
 
@@ -192,7 +218,7 @@ demographic/extract/version data, closes and reopens the database, checks
 idempotency and constraints, rolls all migrations back, then reapplies them.
 It also round-trips an archetype definition larger than 64 KiB.
 Additional cases exercise visit queries, the new integrity rules and upgrading
-a populated original 32-change schema, rolling back only the three new
+a populated original 32-change schema, rolling back the seven appended
 migrations, then reapplying them without losing the original data.
 
 `PatientVisitScenarioTest` exercises chronic care, routine checkup and pregnancy
@@ -203,6 +229,13 @@ Multiple-patient fixtures check isolation, event-time cutoffs, exclusion of
 superseded snapshots and visibility across concurrent sessions. See
 [executable visit scenarios](docs/patient-visit-queries.md#executable-visit-scenarios)
 for the fixtures and limits of these guarantees.
+Additional scenarios cover ownership rejection, immutable corrections,
+measurement removal, tombstones, two competing writers, mixed-offset UTC
+ordering, and medication/laboratory action completion/cancellation and rollback.
+`ArchetypeFixtureTest` compiles the original ADL fixtures, generates OPT2 and RM
+instances, rejects constraint violations, and validates persisted payloads after
+reopening H2. The validator is test-only; incoming production payloads still
+require an application validation boundary.
 
 Push/PR CI runs H2 file databases on Windows and Linux. PostgreSQL/MySQL jobs
 are deferred by default; they can be explicitly enabled through the workflow's

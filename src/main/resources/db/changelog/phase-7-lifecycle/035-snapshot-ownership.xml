@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd">
+    <changeSet id="035-snapshot-ownership" author="relational-openehr">
+        <addColumn tableName="oe_locatable"><column name="root_id" type="varchar(36)"/></addColumn>
+        <customChange class="net.talaatharb.openehr.migration.SnapshotRoots"/>
+        <addUniqueConstraint tableName="oe_locatable" columnNames="id,root_id" constraintName="uq_locatable_root"/>
+        <createIndex tableName="oe_locatable" indexName="ix_locatable_root"><column name="root_id"/></createIndex>
+        <addForeignKeyConstraint baseTableName="oe_locatable" baseColumnNames="root_id"
+                                 referencedTableName="oe_locatable" referencedColumnNames="id"
+                                 constraintName="fk_locatable_root"/>
+        <addForeignKeyConstraint baseTableName="oe_locatable" baseColumnNames="parent_id,root_id"
+                                 referencedTableName="oe_locatable" referencedColumnNames="id,root_id"
+                                 constraintName="fk_locatable_parent_root"/>
+        <addForeignKeyConstraint baseTableName="oe_entry" baseColumnNames="id,composition_id"
+                                 referencedTableName="oe_locatable" referencedColumnNames="id,root_id"
+                                 constraintName="fk_entry_snapshot"/>
+        <addForeignKeyConstraint baseTableName="oe_section" baseColumnNames="id,composition_id"
+                                 referencedTableName="oe_locatable" referencedColumnNames="id,root_id"
+                                 constraintName="fk_section_snapshot"/>
+        <customChange class="net.talaatharb.openehr.migration.OwnershipGuards"/>
+        <sql>ALTER TABLE oe_locatable ADD CONSTRAINT ck_locatable_root CHECK (root_id IS NOT NULL)</sql>
+        <rollback>
+            <sql dbms="h2,postgresql">ALTER TABLE oe_locatable DROP CONSTRAINT ck_locatable_root</sql>
+            <sql dbms="mysql">ALTER TABLE oe_locatable DROP CHECK ck_locatable_root</sql>
+            <customChange class="net.talaatharb.openehr.migration.OwnershipGuards">
+                <param name="phase" value="ownership"/>
+                <param name="revert" value="true"/>
+            </customChange>
+            <dropForeignKeyConstraint baseTableName="oe_section" constraintName="fk_section_snapshot"/>
+            <dropForeignKeyConstraint baseTableName="oe_entry" constraintName="fk_entry_snapshot"/>
+            <dropForeignKeyConstraint baseTableName="oe_locatable" constraintName="fk_locatable_parent_root"/>
+            <dropForeignKeyConstraint baseTableName="oe_locatable" constraintName="fk_locatable_root"/>
+            <dropIndex tableName="oe_locatable" indexName="ix_locatable_root"/>
+            <dropUniqueConstraint tableName="oe_locatable" constraintName="uq_locatable_root"/>
+            <dropColumn tableName="oe_locatable" columnName="root_id"/>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

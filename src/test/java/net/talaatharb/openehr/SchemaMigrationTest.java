@@ -28,6 +28,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SchemaMigrationTest {
 
+    private static final int MIGRATION_COUNT = 39;
+
     @TempDir
     Path directory;
 
@@ -41,19 +43,19 @@ class SchemaMigrationTest {
         migrate(url, username, password);
         String ehrId = UUID.randomUUID().toString();
         try (Connection connection = DriverManager.getConnection(url, username, password)) {
-            assertEquals(35, count(connection, "DATABASECHANGELOG"));
+            assertEquals(MIGRATION_COUNT, count(connection, "DATABASECHANGELOG"));
             connection.setAutoCommit(false);
             insertClinicalRecord(connection, ehrId);
             insertOptionalAndIntegrationContent(connection, ehrId);
-            insertVersionAndExtract(connection, ehrId);
             insertDemographicRecord(connection);
             insertTypedOwners(connection, ehrId);
+            insertVersionAndExtract(connection, ehrId);
             connection.commit();
         }
 
         migrate(url, username, password);
         try (Connection connection = DriverManager.getConnection(url, username, password)) {
-            assertEquals(35, count(connection, "DATABASECHANGELOG"));
+            assertEquals(MIGRATION_COUNT, count(connection, "DATABASECHANGELOG"));
             assertEquals(1, count(connection, "oe_ehr"));
             try (var statement = connection.createStatement();
                  var result = statement.executeQuery("SELECT definition FROM oe_archetype")) {
@@ -90,7 +92,7 @@ class SchemaMigrationTest {
              var liquibase = new Liquibase("db/changelog/db.changelog-master.xml", resources,
                      DatabaseFactory.getInstance()
                              .findCorrectDatabaseImplementation(new JdbcConnection(connection)))) {
-            liquibase.rollback(35, new Contexts(), new LabelExpression());
+            liquibase.rollback(MIGRATION_COUNT, new Contexts(), new LabelExpression());
             assertEquals(0, count(connection, "DATABASECHANGELOG"));
             try (ResultSet tables = connection.getMetaData().getTables(
                     connection.getCatalog(), connection.getSchema(), "%", new String[]{"TABLE"})) {
@@ -102,7 +104,7 @@ class SchemaMigrationTest {
         }
         migrate(url, username, password);
         try (Connection connection = DriverManager.getConnection(url, username, password)) {
-            assertEquals(35, count(connection, "DATABASECHANGELOG"));
+            assertEquals(MIGRATION_COUNT, count(connection, "DATABASECHANGELOG"));
             assertEquals(0, count(connection, "oe_ehr"));
         }
     }
@@ -126,7 +128,7 @@ class SchemaMigrationTest {
 
         migrate(url, "sa", "");
         try (Connection connection = DriverManager.getConnection(url, "sa", "")) {
-            assertEquals(35, count(connection, "DATABASECHANGELOG"));
+            assertEquals(MIGRATION_COUNT, count(connection, "DATABASECHANGELOG"));
             assertVisitQueries(connection, ehrId);
             assertHardenedWritesRejected(connection);
         }
@@ -135,7 +137,7 @@ class SchemaMigrationTest {
              var liquibase = new Liquibase("db/changelog/db.changelog-master.xml", resources,
                      DatabaseFactory.getInstance()
                              .findCorrectDatabaseImplementation(new JdbcConnection(connection)))) {
-            liquibase.rollback(3, new Contexts(), new LabelExpression());
+            liquibase.rollback(MIGRATION_COUNT - 32, new Contexts(), new LabelExpression());
             assertEquals(32, count(connection, "DATABASECHANGELOG"));
             execute(connection, "UPDATE oe_entry SET entry_type = 'EVALUATION' WHERE id = 'observation'");
             execute(connection, "UPDATE oe_entry SET entry_type = 'OBSERVATION' WHERE id = 'observation'");
@@ -143,7 +145,7 @@ class SchemaMigrationTest {
         }
         migrate(url, "sa", "");
         try (Connection connection = DriverManager.getConnection(url, "sa", "")) {
-            assertEquals(35, count(connection, "DATABASECHANGELOG"));
+            assertEquals(MIGRATION_COUNT, count(connection, "DATABASECHANGELOG"));
             assertVisitQueries(connection, ehrId);
         }
     }

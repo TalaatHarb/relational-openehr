@@ -37,4 +37,8 @@
     <include file="phase-6-integrity/032-containment-integrity.xml" relativeToChangelogFile="true"/>
     <include file="phase-6-integrity/033-subtype-integrity.xml" relativeToChangelogFile="true"/>
     <include file="phase-6-integrity/034-visit-indexes.xml" relativeToChangelogFile="true"/>
+    <include file="phase-7-lifecycle/035-snapshot-ownership.xml" relativeToChangelogFile="true"/>
+    <include file="phase-7-lifecycle/036-linear-versions.xml" relativeToChangelogFile="true"/>
+    <include file="phase-8-query-projections/037-utc-projections.xml" relativeToChangelogFile="true"/>
+    <include file="phase-9-care-workflows/038-action-instruction.xml" relativeToChangelogFile="true"/>
 </databaseChangeLog>

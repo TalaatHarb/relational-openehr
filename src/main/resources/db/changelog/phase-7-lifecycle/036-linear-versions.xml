@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd">
+    <changeSet id="036-linear-versions" author="relational-openehr">
+        <addColumn tableName="oe_version"><column name="revision" type="int"/></addColumn>
+        <customChange class="net.talaatharb.openehr.migration.LinearVersions"/>
+        <addUniqueConstraint tableName="oe_version" columnNames="versioned_object_id,revision" constraintName="uq_version_revision"/>
+        <customChange class="net.talaatharb.openehr.migration.OwnershipGuards"><param name="phase" value="versions"/></customChange>
+        <sql>ALTER TABLE oe_version ADD CONSTRAINT ck_version_revision CHECK (revision IS NOT NULL AND revision &gt; 0)</sql>
+        <createView viewName="oe_version_head">
+            SELECT v.* FROM oe_version v WHERE NOT EXISTS
+            (SELECT 1 FROM oe_version successor WHERE successor.versioned_object_id=v.versioned_object_id
+             AND successor.revision &gt; v.revision)
+        </createView>
+        <createView viewName="oe_current_version">
+            SELECT v.* FROM oe_version_head v WHERE v.lifecycle_state_code='532' AND v.data_id IS NOT NULL
+        </createView>
+        <createView viewName="oe_current_composition">
+            SELECT c.id, c.ehr_id, c.language, c.territory, c.category_code, c.category_value, c.composer,
+                   v.versioned_object_id, v.version_uid, v.revision
+            FROM oe_composition c JOIN oe_current_version v ON v.data_id=c.id
+        </createView>
+        <rollback>
+            <dropView viewName="oe_current_composition"/>
+            <dropView viewName="oe_current_version"/>
+            <dropView viewName="oe_version_head"/>
+            <sql dbms="h2,postgresql">ALTER TABLE oe_version DROP CONSTRAINT ck_version_revision</sql>
+            <sql dbms="mysql">ALTER TABLE oe_version DROP CHECK ck_version_revision</sql>
+            <customChange class="net.talaatharb.openehr.migration.OwnershipGuards">
+                <param name="phase" value="versions"/><param name="revert" value="true"/>
+            </customChange>
+            <dropUniqueConstraint tableName="oe_version" constraintName="uq_version_revision"/>
+            <dropColumn tableName="oe_version" columnName="revision"/>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>
